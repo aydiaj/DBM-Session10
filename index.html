@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="theme-color" content="#102d49">
+    <meta name="description" content="DBM Session 10: model configuration, SQL Server constraints, schema evolution and data preservation.">
+    <title>DBM · Session 10 · Model Configuration, Constraints &amp; Schema Evolution</title>
+    <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="css/codelab.css">
+    <link rel="stylesheet" href="css/session05.css">
+    <link rel="stylesheet" href="css/session06.css">
+    <link rel="stylesheet" href="css/session10.css">
+    <script defer src="js/session10.js"></script>
+</head>
+
+<body class="s4 s5 s6 s09 s10">
+    <a class="skip-link" href="#s6-content">Skip to learning content</a>
+    <div class="shell">
+        <button id="s6-scrim" class="scrim mobile-scrim" aria-label="Close navigation" hidden></button>
+        <aside class="sidebar" id="s6-sidebar" aria-label="Lesson navigation">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">▤</span>
+                <div>
+                    <small>TVET INTERACTIVE</small><strong>CODELAB STUDIO</strong>
+                </div>
+                <button class="icon-button close-menu icon-btn" id="s6-close" aria-label="Close navigation">×</button>
+            </div>
+            <div class="course-block">
+                <span class="course-code">DBM · PDB2 · 2026–2027</span>
+                <h2>Database<br>Management</h2>
+                <p>10 / Model configuration &amp; schema evolution</p>
+                <div class="progress-heading">
+                    <span>Lesson progress</span><strong id="s6-progress-text">0 / 8</strong>
+                </div>
+                <div class="progress-bar" id="s6-progress" role="progressbar" aria-label="Completed lesson steps"
+                    aria-valuemin="0" aria-valuemax="8" aria-valuenow="0">
+                    <div id="s6-progress-fill"></div>
+                </div>
+            </div>
+            <nav aria-label="Lesson sections">
+                <ol class="step-nav"><li><button class="step-link" data-step="0" aria-controls="s6-panel-0"><span class="step-num">01</span><span>The existing database<small>10 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="1" aria-controls="s6-panel-1"><span class="step-num">02</span><span>SQL to model configuration<small>15 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="2" aria-controls="s6-panel-2"><span class="step-num">03</span><span>Strengthen the Item model<small>25 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="3" aria-controls="s6-panel-3"><span class="step-num">04</span><span>Inspect the migration<small>15 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="4" aria-controls="s6-panel-4"><span class="step-num">05</span><span>Apply and verify V2<small>10 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="5" aria-controls="s6-panel-5"><span class="step-num">06</span><span>Test INSERT and UPDATE<small>20 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="6" aria-controls="s6-panel-6"><span class="step-num">07</span><span>Evolve schema again<small>15 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li><li><button class="step-link" data-step="7" aria-controls="s6-panel-7"><span class="step-num">08</span><span>Independent challenge<small>10 min</small></span><span class="tick" aria-hidden="true">✓</span></button></li></ol>
+            </nav>
+            <div class="sidebar-resources"><span>QUICK REFERENCES</span><a href="downloads/EF10_Session10_Student_Starter.zip" download>↓ Fallback V1 starter</a><a href="downloads/Constraint_Quick_Reference.md" download>↓ Constraint map</a><a href="downloads/02-verify-schema.sql" download>↓ Verify schema in SSMS</a><a href="#sources" id="s6-sources-link">Sources and downloads</a><button id="s6-reset" type="button">Reset progress</button><small id="s6-storage-status">Progress and notes save on this device.</small></div>
+            <div class="sidebar-foot">UNRWA Gaza Training Centre<br>Programming and Database Level 2<br>Eng. Abeer
+                Elaydi</div>
+        </aside>
+        <div class="workspace">
+            <header class="topbar"><button class="icon-button menu-button icon-btn menu-btn" id="s6-menu"
+                    aria-label="Open lesson navigation" aria-controls="s6-sidebar" aria-expanded="false">☰</button>
+                <div class="breadcrumb">DATABASE MANAGEMENT <span>/</span> <b>SESSION 10</b>
+                </div>
+                <div class="top-actions">
+                    <span class="time-pill">◷ 120 MIN</span><button class="icon-button icon-btn" id="s6-theme"
+                        aria-label="Switch to dark theme" aria-pressed="false">◐</button>
+                </div>
+            </header>
+            <main id="s6-content" class="main" tabindex="-1">
+                
+<section class="lesson" id="s6-panel-0" aria-labelledby="s6-title-0" >
+<div class="hero hero-intro"><div class="hero-main"><span class="eyebrow">TVET INTERACTIVE CODELAB STUDIO · SESSION 10</span><h1>Model configuration<br><em>&amp; schema evolution</em></h1><p>Define stronger rules.<br>Evolve the database safely.</p><div class="chips"><span>DBM · PDB2</span><span>EF Core 10</span><span>120 min practice</span></div></div></div>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 01 / 08 · 10 MINUTES</span><h1 id="s6-title-0" tabindex="-1">The existing database</h1><p>Keep the data. Change the schema.</p></div>
+<div class="card s2-card"><h2>Today's journey</h2><p>In Session 09 we built a 15-column <code>Items</code> table from our C# entity. Now the Media Inventory Manager has new requirements. We evolve that same database instead of recreating it.</p>
+<div class="s06-flow"><div class="s06-flow-node"><span>V1</span><strong>InitialCreate</strong><p>15 columns and existing media records.</p></div><div class="s06-flow-node"><span>V2</span><strong>ConfigureItemSchema</strong><p>16 columns, defaults, checks and a unique index.</p></div><div class="s06-flow-node"><span>V3</span><strong>RequireCatalogCode</strong><p>Populate missing codes, then require uniqueness.</p></div></div>
+<h3>Learning outcomes</h3><ul><li>Relate SQL Server data types, keys and constraints to EF Core conventions, annotations and Fluent API.</li><li>Configure a model deliberately and distinguish database enforcement from application validation.</li><li>Generate, inspect, apply and manage incremental migrations.</li><li>Test constraints using both INSERT and UPDATE; handle existing records before tightening a rule.</li><li>Verify that schema evolution preserves existing IDs and original values.</li></ul></div>
+<div class="card s2-card"><h2>Choose your starting point</h2>
+<div class="s10-paths"><article><strong>Preferred · Continue Session 09</strong><p>Open your own completed solution. Keep <code>DBM_CodeFirst_MediaCatalog</code>, the original migration files, snapshot and database history.</p><span class="tag">No new database</span></article><article><strong>Fallback · Session 09 not complete</strong><p>Use the supplied completed V1 model and reference initial migration. This starter targets <code>DBM_CodeFirst_MediaCatalog_S10_Practice</code>, a different database.</p><a class="button s2-btn primary" href="downloads/EF10_Session10_Student_Starter.zip" download>Download fallback starter</a></article></div>
+<p><strong>Never</strong> replace the learner-generated migration chain with a fixed reference chain. The database stores migration IDs, not just the friendly name.</p>
+<details><summary>Fallback setup only</summary><p>Open <code>EF10InventoryManager.sln</code>. Set YOUR_SERVER in the Console project's appsettings.json. From the solution folder:</p><div class="code-shell"><div class="code-head"><span>Terminal</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet tool restore
+dotnet build
+cd EF10_InventoryManager
+dotnet ef database update --project ../EF10_InventoryDBLibrary --startup-project .
+dotnet run</code></pre></div><p>The existing Session 09 app inserts five distinct media titles if absent. The fallback has its own guarded connection setting.</p></details></div>
+<div class="card s2-card"><h2>Record the baseline</h2><p>In SSMS select your lab database. Use the read-only <a href="downloads/01-preflight.sql" download>preflight script</a>. Record migration history, row count, IDs, names, quantities and active statuses. The sample contains an inactive item (Star Trek).</p>
+<div class="code-shell"><div class="code-head"><span>SQL · inspect before changing</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>SELECT MigrationId FROM dbo.__EFMigrationsHistory ORDER BY MigrationId;
+SELECT Id, Name, Quantity, IsActive FROM dbo.Items ORDER BY Id;
+SELECT COUNT(*) AS ItemCount FROM dbo.Items;</code></pre></div>
+<p>Check for duplicate names and negative quantities or prices. We will add rules that reject those values. If any existing row violates a new requirement, decide a correct value with your instructor before a targeted change.</p>
+<label class="check"><input type="checkbox" data-save="baseline"><span>I have the existing model, matching history, baseline count and IDs. Preflight has no violations.</span></label>
+<label class="s10-record">Baseline row count <input type="number" min="0" data-save="count-before" placeholder="e.g. 5"></label></div>
+<aside class="teacher-note s2-note"><img class="s2-note__mascot" src="images/db-mascot-teacher.webp" alt="" width="64" height="64"><div class="s2-note__content"><strong>The goal is data preservation</strong><p>We will not drop Items, truncate its records, create a second unrelated application, or regenerate InitialCreate. Keep your original rows throughout the lab.</p></div></aside>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev disabled>Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="0" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-1" aria-labelledby="s6-title-1" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 02 / 08 · 15 MINUTES</span><h1 id="s6-title-1" tabindex="-1">From SQL to model configuration</h1><p>Three ways to express the same database requirement</p></div>
+<div class="card s2-card"><h2>What does EF Core know?</h2><p>EF builds a metadata model from the entity, attributes and configuration. The SQL Server provider translates that model into relational types and schema operations. When they conflict, Fluent configuration normally overrides annotations, which override conventions.</p><div class="s06-flow"><div class="s06-flow-node"><span>1</span><strong>Conventions</strong><p><code>Id</code> becomes a key. Non-nullable values are required.</p></div><div class="s06-flow-node"><span>2</span><strong>Data annotations</strong><p><code>[StringLength(100)]</code> supplies explicit configuration.</p></div><div class="s06-flow-node"><span>3</span><strong>Fluent API</strong><p><code>HasMaxLength(100)</code> defines model behavior in the context.</p></div></div>
+<h3>One property, two explicit approaches</h3><div class="s10-compare"><article><div class="code-shell"><div class="code-head"><span>Data annotation · Item.cs</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>[Required, StringLength(100)]
+public string Name { get; set; } = string.Empty;</code></pre></div></article><article><div class="code-shell"><div class="code-head"><span>Fluent API · OnModelCreating</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>entity.Property(i =&gt; i.Name)
+    .IsRequired()
+    .HasMaxLength(100);</code></pre></div></article></div><div class="code-shell"><div class="code-head"><span>SQL Server · expected column</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>Name NVARCHAR(100) NOT NULL</code></pre></div><p>Both describe the schema, so choose one consistent representation. We already have the Name annotations from Session 09; keep them.</p></div>
+<div class="card s2-card"><h2>Complete reference · column and key configuration</h2><p>Compare each rule with what you already know in SQL. EF-specific attributes such as <code>[Precision]</code>, <code>[Index]</code> and <code>[PrimaryKey]</code> require an EF Core reference; we keep the models library plain and use Fluent API where appropriate.</p>
+<div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>SQL Server</th><th>Annotations / convention</th><th>Fluent API</th></tr></thead><tbody>
+<tr><td>Table name</td><td><code>[Table("Items")]</code></td><td><code>ToTable("Items")</code></td></tr>
+<tr><td>Column name</td><td><code>[Column("ItemName")]</code></td><td><code>HasColumnName("ItemName")</code></td></tr>
+<tr><td>PRIMARY KEY</td><td>Id convention; <code>[Key]</code></td><td><code>HasKey(i =&gt; i.Id)</code></td></tr>
+<tr><td>Composite PRIMARY KEY</td><td><code>[PrimaryKey(...)]</code> on class</td><td><code>HasKey(e =&gt; new { e.A, e.B })</code></td></tr>
+<tr><td>IDENTITY(1,1)</td><td>Integer PK convention; <code>[DatabaseGenerated(DatabaseGeneratedOption.Identity)]</code></td><td><code>UseIdentityColumn(1, 1)</code></td></tr>
+<tr><td>Manually assigned key</td><td><code>[DatabaseGenerated(DatabaseGeneratedOption.None)]</code></td><td><code>ValueGeneratedNever()</code></td></tr>
+<tr><td>NOT NULL / NULL</td><td>Non-nullable or nullable types; <code>[Required]</code></td><td><code>IsRequired()</code> / <code>IsRequired(false)</code> where the CLR property can be null</td></tr>
+<tr><td>NVARCHAR(n)</td><td><code>[StringLength(n)]</code>, <code>[MaxLength(n)]</code></td><td><code>HasMaxLength(n)</code></td></tr>
+<tr><td>VARCHAR(n)</td><td><code>[Column(TypeName = "varchar(32)")]</code></td><td><code>IsUnicode(false).HasMaxLength(32)</code></td></tr>
+<tr><td>DECIMAL(p,s)</td><td><code>[Column(TypeName = "decimal(12,2)")]</code> or <code>[Precision(12,2)]</code></td><td><code>HasPrecision(12, 2)</code> or <code>HasColumnType("decimal(12,2)")</code></td></tr>
+</tbody></table></div>
+<h3>Keys and identity are different</h3><p>The primary key identifies a row. Identity generates numbers. An integer key is usually identity on SQL Server by convention, but the concepts are independent. Composite keys appear again in our join-table lesson.</p></div>
+<div class="card s2-card"><h2>Complete reference · constraints and generated values</h2><div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>SQL Server</th><th>EF Core configuration</th><th>Purpose</th></tr></thead><tbody>
+<tr><td>UNIQUE INDEX</td><td><code>HasIndex(i =&gt; i.Name).IsUnique()</code> or class <code>[Index(nameof(Name), IsUnique = true)]</code></td><td>No duplicate non-null names in this catalogue.</td></tr>
+<tr><td>UNIQUE constraint / alternate key</td><td><code>HasAlternateKey(i =&gt; i.Code)</code></td><td>Another EF identity that may be targeted by a FK. Not necessary just to enforce uniqueness.</td></tr>
+<tr><td>DEFAULT (1)</td><td><code>HasDefaultValue(true)</code></td><td>Database supplies a value when omitted.</td></tr>
+<tr><td>DEFAULT expression</td><td><code>HasDefaultValueSql("SYSUTCDATETIME()")</code></td><td>SQL Server calculates the initial time.</td></tr>
+<tr><td>CHECK (Quantity &gt;= 0)</td><td><code>ToTable(t =&gt; t.HasCheckConstraint(...))</code></td><td>Reject invalid INSERT and UPDATE.</td></tr>
+<tr><td>FOREIGN KEY</td><td><code>HasOne&lt;Category&gt;().WithMany().HasForeignKey(i =&gt; i.CategoryId)</code> or <code>[ForeignKey(...)]</code></td><td>Reference an existing parent; implement next session.</td></tr>
+<tr><td>Computed column</td><td><code>HasComputedColumnSql("[Quantity] * [CurrentValue]")</code></td><td>Calculated value; an extension, not a constraint.</td></tr>
+</tbody></table></div>
+<p><strong>Unique index versus alternate key:</strong> use a unique index to enforce a mutable business value such as a unique catalogue title. An alternate key has key semantics in EF (cannot be modified like an ordinary property). Do not apply both for the same requirement.</p>
+<details><summary>SQL and EF examples · composite keys, alternate keys and foreign keys</summary><p>These are reference examples for later relational labs, not additional changes to Items today.</p><div class="code-shell"><div class="code-head"><span>SQL · table-level definitions (reference only)</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>CONSTRAINT PK_ItemTags PRIMARY KEY (ItemId, TagId)
+CONSTRAINT UQ_Media_Code UNIQUE (CatalogCode)
+CONSTRAINT FK_Items_Categories FOREIGN KEY (CategoryId)
+    REFERENCES dbo.Categories(Id) ON DELETE NO ACTION</code></pre></div><div class="code-shell"><div class="code-head"><span>EF Core · corresponding model configuration</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>modelBuilder.Entity&lt;ItemTag&gt;().HasKey(x =&gt; new { x.ItemId, x.TagId });
+modelBuilder.Entity&lt;Item&gt;().HasAlternateKey(x =&gt; x.CatalogCode);
+modelBuilder.Entity&lt;Item&gt;()
+    .HasOne&lt;Category&gt;().WithMany()
+    .HasForeignKey(x =&gt; x.CategoryId)
+    .OnDelete(DeleteBehavior.NoAction);</code></pre></div><p>We will implement foreign keys, referential actions and navigation properties in the next lecture. If a requirement involves a computed column, an example is <code>HasComputedColumnSql("[Quantity] * [CurrentValue]", stored: true)</code>, corresponding to a SQL computed expression with PERSISTED. It is separate from a CHECK or DEFAULT.</p></details>
+<a class="button s2-btn secondary" href="downloads/Constraint_Quick_Reference.md" download>Download complete configuration map</a></div>
+<div class="card s2-card"><h2>Predict · before implementation</h2><p>Which configuration sets a default in the actual SQL Server schema?</p><div class="s09-predict"><button class="button secondary s2-btn" data-correct="false">= true</button><button class="button secondary s2-btn" data-correct="true">HasDefaultValue(true)</button><button class="button secondary s2-btn" data-correct="false">[Range(...)]</button><p class="s09-feedback" role="status"></p></div></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="1" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-2" aria-labelledby="s6-title-2" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 03 / 08 · 25 MINUTES</span><h1 id="s6-title-2" tabindex="-1">Strengthen the Item model</h1><p>Version 1 → Version 2 · new requirements</p></div>
+<div class="card s2-card"><h2>Requirements for the media catalogue</h2><p>One item record represents one media title; quantities represent copies. Prices may be unknown but cannot be negative. Add an optional catalogue code to prepare for the next revision.</p>
+<div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>Field / rule</th><th>Version 1</th><th>Version 2</th></tr></thead><tbody><tr><td>CatalogCode</td><td>Not present</td><td>nvarchar(32), NULL</td></tr><tr><td>Notes</td><td>nvarchar(500), NULL</td><td>nvarchar(750), NULL</td></tr><tr><td>PurchasePrice, CurrentValue</td><td>decimal(10,2), NULL</td><td>decimal(12,2), NULL; nonnegative when present</td></tr><tr><td>Quantity</td><td>int, NOT NULL</td><td>CHECK &gt;= 0</td></tr><tr><td>Name</td><td>nvarchar(100), NOT NULL</td><td>Unique index</td></tr><tr><td>IsActive / IsOnSale</td><td>bit, no SQL default</td><td>DEFAULT 1 / DEFAULT 0</td></tr><tr><td>CreatedDate</td><td>datetime2, no SQL default</td><td>DEFAULT SYSUTCDATETIME()</td></tr></tbody></table></div><p>All other Session 09 columns remain unchanged. Widening lengths and precision is deliberate: the old values still fit.</p></div>
+<div class="card s2-card"><h2>TODO 01 · Edit Item.cs</h2><p>In <code>EF10_InventoryModels/Item.cs</code>, modify only the following parts. Keep all 15 original fields, including audit fields.</p>
+<div class="code-shell"><div class="code-head"><span>C# · modified portions of Item.cs</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>[Range(0, int.MaxValue)]
+public int Quantity { get; set; }
+
+[StringLength(750)]
+public string? Notes { get; set; }
+
+// Remove old [Column(TypeName = "decimal(10,2)")] annotations.
+public decimal? PurchasePrice { get; set; }
+public decimal? CurrentValue { get; set; }
+
+// New property: no value yet for existing items.
+[StringLength(32)]
+public string? CatalogCode { get; set; }</code></pre></div>
+<p><code>Range</code> describes an application validation rule, not a database CHECK. EF Core does not automatically invoke DataAnnotations validation when saving an entity. An app can explicitly validate it; SQL Server needs a real constraint.</p>
+<details><summary>Optional · explicit C# validation experiment</summary><div class="code-shell"><div class="code-head"><span>C# · demonstration in a validation method</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>var item = new Item { Quantity = -1 };
+var results = new List&lt;ValidationResult&gt;();
+var valid = Validator.TryValidateProperty(
+    item.Quantity,
+    new ValidationContext(item) { MemberName = nameof(Item.Quantity) },
+    results);
+Console.WriteLine(valid); // False with Range applied</code></pre></div><p>Add <code>using System.ComponentModel.DataAnnotations;</code> where you try this. A database client that bypasses the validation method can still send a negative number before the CHECK exists.</p></details></div>
+<div class="card s2-card"><h2>Three configurations that belong in the database</h2>
+<h3>1 · C# default vs SQL DEFAULT</h3><p>In Session 09, <code>public bool IsActive { get; set; } = true;</code> initialized new C# objects. Look at the V1 SQL metadata: it has no DEFAULT constraint. Use Fluent API to set a database default. It affects new inserts where the column is omitted; it must not reactivate the existing inactive item.</p>
+<div class="code-shell"><div class="code-head"><span>SQL equivalent · prediction only</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>ALTER TABLE dbo.Items ADD DEFAULT (1) FOR IsActive;</code></pre></div>
+<h3>2 · Uniqueness</h3><p>A unique name is a business rule for our one-row-per-title example. A unique index enforces it without changing the primary key. Check existing duplicates before adding it.</p>
+<div class="code-shell"><div class="code-head"><span>SQL equivalent · prediction only</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>CREATE UNIQUE INDEX IX_Items_Name ON dbo.Items(Name);</code></pre></div>
+<h3>3 · Value constraints</h3><p>SQL Server checks expressions on INSERT and UPDATE. Our quantity is required; prices are optional. A nullable price must be NULL or nonnegative.</p>
+<div class="code-shell"><div class="code-head"><span>SQL equivalent · prediction only</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>ALTER TABLE dbo.Items ADD CONSTRAINT CK_Items_Quantity CHECK (Quantity &gt;= 0);
+ALTER TABLE dbo.Items ADD CONSTRAINT CK_Items_PurchasePrice
+    CHECK (PurchasePrice IS NULL OR PurchasePrice &gt;= 0);</code></pre></div></div>
+<div class="card s2-card"><h2>TODO 02 · Configure InventoryDbContext</h2><p>Open <code>EF10_InventoryDBLibrary/InventoryDbContext.cs</code>. Add the override inside the class, after the constructor. <code>OnModelCreating</code> configures EF's model; it does not execute DDL at runtime.</p>
+<div class="code-shell"><div class="code-head"><span>C# · OnModelCreating</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>protected override void OnModelCreating(ModelBuilder modelBuilder)
+{
+    base.OnModelCreating(modelBuilder);
+    modelBuilder.Entity&lt;Item&gt;(entity =&gt;
+    {
+        entity.Property(i =&gt; i.PurchasePrice).HasPrecision(12, 2);
+        entity.Property(i =&gt; i.CurrentValue).HasPrecision(12, 2);
+        entity.Property(i =&gt; i.IsActive).HasDefaultValue(true);
+        entity.Property(i =&gt; i.IsOnSale).HasDefaultValue(false);
+        entity.Property(i =&gt; i.CreatedDate)
+            .HasDefaultValueSql("SYSUTCDATETIME()");
+        entity.HasIndex(i =&gt; i.Name).IsUnique();
+        entity.ToTable(t =&gt;
+        {
+            t.HasCheckConstraint("CK_Items_Quantity", "[Quantity] &gt;= 0");
+            t.HasCheckConstraint("CK_Items_PurchasePrice",
+                "[PurchasePrice] IS NULL OR [PurchasePrice] &gt;= 0");
+            t.HasCheckConstraint("CK_Items_CurrentValue",
+                "[CurrentValue] IS NULL OR [CurrentValue] &gt;= 0");
+        });
+    });
+}</code></pre></div><p><code>Entity&lt;Item&gt;</code> selects the entity mapping. <code>Property</code> configures a property, <code>HasIndex</code> registers an index, and <code>ToTable</code> supplies table-level rules. This uses the modern CHECK syntax from the book's Activity 5-1.</p>
+<label class="check"><input type="checkbox" data-save="model-v2"><span>I changed the model and context, preserved all existing fields and built the solution.</span></label></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="2" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-3" aria-labelledby="s6-title-3" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 04 / 08 · 15 MINUTES</span><h1 id="s6-title-3" tabindex="-1">Generate and inspect the migration</h1><p>Model change ≠ database change</p></div>
+<div class="card s2-card"><h2>From model to operations</h2><p>Run these commands in the <code>EF10_InventoryManager</code> folder. If you are using Visual Studio, check the startup project and open a Developer PowerShell or terminal. Use the same options throughout the lesson.</p>
+<div class="code-shell"><div class="code-head"><span>Terminal · generate Version 2</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet build
+dotnet ef migrations add ConfigureItemSchema --project ../EF10_InventoryDBLibrary --startup-project .
+dotnet ef migrations list --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div>
+<p>EF compares the current model against the previous snapshot, not against an arbitrary live database. The new migration, designer, and updated snapshot should appear in the DBLibrary project.</p>
+<div class="s09-tree"><b>EF10_InventoryDBLibrary / Migrations</b><span>..._InitialCreate.cs · unchanged</span><span>..._ConfigureItemSchema.cs · new operations</span><span>..._ConfigureItemSchema.Designer.cs · target model</span><span>InventoryDbContextModelSnapshot.cs · Version 2</span></div>
+<h3>Inspect Up and Down</h3><div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>Expected operation</th><th>What it means in SQL</th></tr></thead><tbody><tr><td><code>AddColumn</code> CatalogCode</td><td>ALTER TABLE ADD column (nullable)</td></tr><tr><td><code>AlterColumn</code> Notes, prices</td><td>ALTER COLUMN: widen lengths and precision</td></tr><tr><td><code>AlterColumn</code> three defaults</td><td>Add default constraints on existing columns</td></tr><tr><td><code>CreateIndex</code> Name</td><td>CREATE UNIQUE INDEX</td></tr><tr><td><code>AddCheckConstraint</code> × 3</td><td>ALTER TABLE ADD CHECK</td></tr></tbody></table></div>
+<p>Down should reverse the schema changes. Removing CatalogCode or narrowing columns could lose newer data; rollback is not inherently safe.</p></div>
+<div class="card s2-card"><h2>Read actual generated SQL</h2><p>Generate the SQL script between your previous migration and the new one. Substitute your actual migration name if it differs from InitialCreate. This creates a script; it does not apply it.</p>
+<div class="code-shell"><div class="code-head"><span>Terminal · migration SQL preview</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet ef migrations script InitialCreate ConfigureItemSchema --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div>
+<p>Visual Studio Package Manager Console users with EF Core Tools can use <code>Script-Migration -From InitialCreate -To ConfigureItemSchema -Project EF10_InventoryDBLibrary -StartupProject EF10_InventoryManager</code>. Use the CLI path above for this lab.</p>
+<h3>Find these examples in YOUR output</h3><div class="code-shell"><div class="code-head"><span>SQL · representative generated DDL (do not execute)</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>ALTER TABLE [Items] ADD [CatalogCode] nvarchar(32) NULL;
+ALTER TABLE [Items] ALTER COLUMN [Notes] nvarchar(750) NULL;
+CREATE UNIQUE INDEX [IX_Items_Name] ON [Items] ([Name]);
+ALTER TABLE [Items] ADD CONSTRAINT [CK_Items_Quantity]
+    CHECK ([Quantity] &gt;= 0);</code></pre></div><p>SQL Server may generate additional statements for default constraints, transactions and migration history. Do not paste this illustrative SQL into SSMS; use the EF migration.</p>
+<label class="check"><input type="checkbox" data-save="review-v2"><span>I reviewed Up, Down and the SQL script. No table drop/recreate or unexpected column drop.</span></label></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="3" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-4" aria-labelledby="s6-title-4" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 05 / 08 · 10 MINUTES</span><h1 id="s6-title-4" tabindex="-1">Apply and verify Version 2</h1><p>Proof of schema evolution without data loss</p></div>
+<div class="card s2-card"><h2>Apply the schema change</h2><p>Confirm the connection string is your original lab database or your fallback. Preflight should be clean. Now apply the migration you reviewed.</p>
+<div class="code-shell"><div class="code-head"><span>Terminal · apply Version 2</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet ef database update ConfigureItemSchema --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div>
+<p>Refresh SSMS. Run <a href="downloads/02-verify-schema.sql" download>02-verify-schema.sql</a>. Inspect Columns, Keys, Indexes and Constraints. Keep the results with your baseline evidence.</p>
+<div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>Observation</th><th>Expected Version 2</th></tr></thead><tbody><tr><td>Column count</td><td>16 (one new column)</td></tr><tr><td>CatalogCode</td><td>nvarchar(32), nullable; NULL in original rows</td></tr><tr><td>Notes / two prices</td><td>nvarchar(750); decimal(12,2)</td></tr><tr><td>Defaults</td><td>IsActive 1, IsOnSale 0, CreatedDate expression</td></tr><tr><td>Index and checks</td><td>Unique Name; 3 named CHECK constraints</td></tr><tr><td>Migration history</td><td>One additional migration</td></tr><tr><td>Old records</td><td>Same IDs, row count, values and inactive status</td></tr></tbody></table></div>
+<label class="s10-record">Version 2 row count <input type="number" min="0" data-save="count-v2" placeholder="Same as baseline"></label>
+<div class="s09-outcome">A new DEFAULT on IsActive does not change an existing false value. Star Trek remains inactive.</div>
+<label class="check"><input type="checkbox" data-save="verify-v2"><span>I compared V1 and V2: old records remain intact; the history and constraints are correct.</span></label></div>
+<div class="card s2-card"><h2>What if a migration fails?</h2><p>Adding a unique index fails when duplicate names already exist. Adding a CHECK fails when stored values violate it. Changing a nullable column to NOT NULL requires handling missing values first.</p>
+<div class="code-shell"><div class="code-head"><span>SQL · investigate violations, do not guess</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>SELECT Name, COUNT(*) AS Copies
+FROM dbo.Items GROUP BY Name HAVING COUNT(*) &gt; 1;
+
+SELECT Id, Name, Quantity
+FROM dbo.Items WHERE Quantity &lt; 0;</code></pre></div>
+<p>Choose a valid correction based on the actual inventory evidence, then use a targeted UPDATE with a key-based WHERE. Do not disable the constraints or delete all rows to make a migration succeed. Check the database history before retrying.</p></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="4" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-5" aria-labelledby="s6-title-5" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 06 / 08 · 20 MINUTES</span><h1 id="s6-title-5" tabindex="-1">Test INSERT and UPDATE</h1><p>Database rules apply no matter which client sends the command</p></div>
+<div class="card s2-card"><h2>SQL Server test matrix</h2><p>Use the <a href="downloads/03-test-constraints.sql" download>constraint test script</a> in SSMS after V2. Every test runs in a transaction that is rolled back. Existing records are not changed; identity sequences may still have gaps.</p><p>Predict the outcome before executing.</p>
+<div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>Operation</th><th>Requirement</th><th>Expected outcome</th></tr></thead><tbody>
+<tr><td>INSERT without IsActive/IsOnSale/CreatedDate</td><td>DEFAULT</td><td>1 / 0 / database-generated UTC time</td></tr><tr><td>INSERT valid item with new title</td><td>PK / IDENTITY · types</td><td>Generated ID</td></tr><tr><td>UPDATE quantity to 5</td><td>CHECK</td><td>Accepted</td></tr><tr><td>UPDATE quantity to −5</td><td>CHECK</td><td>Rejected</td></tr><tr><td>INSERT quantity −1</td><td>CHECK</td><td>Rejected</td></tr><tr><td>INSERT same name as another item</td><td>Unique index</td><td>Rejected</td></tr><tr><td>INSERT Name = NULL</td><td>NOT NULL</td><td>Rejected</td></tr><tr><td>UPDATE Name to 101 characters</td><td>NVARCHAR(100)</td><td>Rejected</td></tr><tr><td>UPDATE PurchasePrice to −0.01</td><td>CHECK</td><td>Rejected</td></tr><tr><td>UPDATE price to 100000000.00</td><td>DECIMAL(12,2)</td><td>Fits widened precision</td></tr><tr><td>UPDATE quantity on inactive test row</td><td>DEFAULT not reapplied</td><td>IsActive remains false</td></tr><tr><td>UPDATE IsActive = DEFAULT</td><td>Explicit DEFAULT</td><td>IsActive becomes true in test row</td></tr>
+</tbody></table></div><p>The SQL script prints both expected and actual error codes; read the constraint name. An error alone is not sufficient evidence.</p></div>
+<div class="card s2-card"><h2>Same requirement through EF Core</h2><p>Use the existing application and data layer. After V2 is applied, download the prepared <a href="downloads/Application.Session10.cs.txt" download>Application.Session10.cs.txt</a> and replace <code>EF10_InventoryManager/Application.cs</code> with its content. This temporary harness works with both V2 and V3 models.</p>
+<div class="button-row"><a class="button s2-btn primary" href="downloads/Application.Session10.cs.txt" download>Download EF probe</a><a class="button s2-btn secondary" href="downloads/03-test-constraints.sql" download>Download SQL test</a></div>
+<div class="code-shell"><div class="code-head"><span>Terminal · console test menu</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet run</code></pre></div><div class="s09-tree"><b>Session 10 | Media Inventory · constraint tests</b><span>1. List existing items and codes</span><span>2. Prove INSERT constraints (rollback)</span><span>3. Prove UPDATE constraints (rollback)</span></div>
+<h3>Look inside the UPDATE test</h3><div class="code-shell"><div class="code-head"><span>SQL · update one known primary key</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>UPDATE dbo.Items SET Quantity = 5 WHERE Id = @Id;</code></pre></div><div class="code-shell"><div class="code-head"><span>C# · tracked update excerpt</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>var item = await _db.Items.FindAsync(id);
+if (item is not null)
+{
+    item.Quantity = 5;
+    await _db.SaveChangesAsync();
+}</code></pre></div><p>The entity was retrieved and tracked, so calling <code>Update()</code> is unnecessary. SQL Server evaluates the CHECK when the generated UPDATE executes. If the value is invalid, EF reports a <code>DbUpdateException</code>.</p>
+<p>The probe uses a transaction per test, then rolls back and clears tracked state so one failed change does not contaminate another test. Those precautions are test scaffolding, not a replacement for validating normal application input.</p>
+<label class="check"><input type="checkbox" data-save="tests"><span>I ran options 2 and 3, identified actual DB failure reasons, and verified rollback preserved the original rows.</span></label></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="5" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-6" aria-labelledby="s6-title-6" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 07 / 08 · 15 MINUTES</span><h1 id="s6-title-6" tabindex="-1">Evolve schema again · required codes</h1><p>Version 2 → Version 3 · backfill before tightening</p></div>
+<div class="card s2-card"><h2>New business requirement</h2><p>Every title must now have a unique catalogue code. Existing V2 records have NULL codes. Directly changing to NOT NULL without planning creates a migration problem. We must make the data compatible before the new constraint applies.</p>
+<div class="s06-flow"><div class="s06-flow-node"><span>1</span><strong>Plan codes</strong><p>Keep present values; derive missing code from Id.</p></div><div class="s06-flow-node"><span>2</span><strong>Backfill</strong><p>Target missing rows using UPDATE.</p></div><div class="s06-flow-node"><span>3</span><strong>Tighten schema</strong><p>NOT NULL plus a unique index.</p></div></div>
+<p>Run <a href="downloads/04-preflight-codes.sql" download>04-preflight-codes.sql</a>. Planned codes such as MEDIA-1 and MEDIA-2 must be distinct. If a collision exists, stop and resolve it intentionally before migrating.</p></div>
+<div class="card s2-card"><h2>TODO 03 · Make CatalogCode required and unique</h2><p>Replace only the CatalogCode property in Item.cs:</p>
+<div class="code-shell"><div class="code-head"><span>C# · V3 Item property</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>[Required, StringLength(32)]
+public string CatalogCode { get; set; } = string.Empty;</code></pre></div>
+<p>Inside the existing <code>modelBuilder.Entity&lt;Item&gt;</code> configuration, add:</p>
+<div class="code-shell"><div class="code-head"><span>C# · V3 unique index</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>entity.HasIndex(i =&gt; i.CatalogCode).IsUnique();</code></pre></div>
+<div class="code-shell"><div class="code-head"><span>Terminal · generate V3</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet ef migrations add RequireCatalogCode --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div>
+<p><strong>Before applying:</strong> open the new migration's Up method. Insert this targeted data update <em>before</em> the generated AlterColumn and CreateIndex calls. The update affects only records with missing codes.</p>
+<div class="code-shell"><div class="code-head"><span>C# · add at beginning of Up</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>migrationBuilder.Sql("""
+    UPDATE dbo.Items
+    SET CatalogCode = CONCAT(N'MEDIA-', CONVERT(nvarchar(11), Id))
+    WHERE CatalogCode IS NULL;
+    """);</code></pre></div>
+<p>If the scaffolded AlterColumn contains <code>defaultValue: ""</code>, remove that argument: codes must be explicitly assigned, not default to empty strings. The verified backfill ensures there are no missing values. Keep the generated <code>nullable: false</code> and unique index.</p>
+<div class="code-shell"><div class="code-head"><span>SQL · expected order (reference, do not run manually)</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>UPDATE dbo.Items SET CatalogCode = CONCAT(N'MEDIA-', CONVERT(nvarchar(11), Id))
+WHERE CatalogCode IS NULL;
+ALTER TABLE dbo.Items ALTER COLUMN CatalogCode nvarchar(32) NOT NULL;
+CREATE UNIQUE INDEX IX_Items_CatalogCode ON dbo.Items(CatalogCode);</code></pre></div>
+<div class="code-shell"><div class="code-head"><span>Terminal · inspect and apply V3</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet ef migrations script ConfigureItemSchema RequireCatalogCode --project ../EF10_InventoryDBLibrary --startup-project .
+dotnet ef database update RequireCatalogCode --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div>
+<p>Run 02-verify-schema.sql again. Each original Id must be unchanged, each code non-null and unique. V3 adds a migration but no new column. The provided console probe always supplies a unique code when inserting a test item.</p><label class="check"><input type="checkbox" data-save="verify-v3"><span>I checked planned codes and the backfill order, applied V3, and verified original rows and distinct codes.</span></label></div>
+<div class="card s2-card"><h2>More schema changes · reference and demonstration</h2><div class="table-wrap s2-table-wrap"><table class="s2-table"><thead><tr><th>SQL operation</th><th>Migration operation</th><th>Consideration</th></tr></thead><tbody><tr><td>CREATE TABLE</td><td>CreateTable</td><td>Session 09</td></tr><tr><td>ALTER TABLE ADD</td><td>AddColumn</td><td>How do old rows receive a value?</td></tr><tr><td>ALTER COLUMN</td><td>AlterColumn</td><td>Will existing data fit?</td></tr><tr><td>ADD / DROP CONSTRAINT</td><td>Add/DropCheckConstraint; Add/DropUniqueConstraint; Add/DropForeignKey</td><td>Validate existing records first</td></tr><tr><td>CREATE / DROP INDEX</td><td>CreateIndex / DropIndex</td><td>Uniqueness and access path</td></tr><tr><td>sp_rename</td><td>RenameColumn</td><td>Preserve values instead of drop and add</td></tr><tr><td>DROP COLUMN</td><td>DropColumn</td><td>Data loss; inspect and plan</td></tr></tbody></table></div>
+<details><summary>Instructor demonstration · remove an unapplied migration</summary><p>On a disposable copy, temporarily widen Notes to 800 and scaffold a migration named ScratchChange. Inspect it, but do not apply it. Remove the last unapplied migration, then restore Notes to 750.</p><div class="code-shell"><div class="code-head"><span>Terminal · disposable copy only</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet ef migrations add ScratchChange --project ../EF10_InventoryDBLibrary --startup-project .
+dotnet ef migrations remove --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div><p>Review a hypothetical Notes rename using <code>HasColumnName("ItemNotes")</code>. If the scaffold proposes drop/add, do not apply it; review and use a true rename where appropriate. Dropping a column destroys its values.</p></details>
+<details><summary>Reference · rename versus drop</summary><p>These operations illustrate why migration review matters; do not execute them against the lab schema.</p><div class="code-shell"><div class="code-head"><span>C# · migration operations</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>migrationBuilder.RenameColumn(
+    name: "Notes", table: "Items", newName: "ItemNotes");
+
+// Destructive: this removes its contents too.
+migrationBuilder.DropColumn(name: "ItemNotes", table: "Items");</code></pre></div><div class="code-shell"><div class="code-head"><span>SQL Server · equivalent operations</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>EXEC sp_rename N'dbo.Items.Notes', N'ItemNotes', N'COLUMN';
+ALTER TABLE dbo.Items DROP COLUMN ItemNotes;</code></pre></div><p>EF care: the new model, generated migration and target snapshot must describe the same final schema. A rename preserves contents; a drop followed by add does not.</p></details>
+<details><summary>Instructor demonstration · rollback an applied migration</summary><p>Use only the disposable instructor database, never a shared or submitted copy. Reverting V3 to V2 removes the unique code index and allows NULL. It does not erase backfilled codes. Do not run a V3 application while the database is at V2.</p><div class="code-shell"><div class="code-head"><span>Terminal · disposable instructor database only</span><button class="copy copy-btn" type="button">Copy code</button></div><pre tabindex="0"><code>dotnet ef database update ConfigureItemSchema --project ../EF10_InventoryDBLibrary --startup-project .
+dotnet ef database update RequireCatalogCode --project ../EF10_InventoryDBLibrary --startup-project .</code></pre></div><p>Never remove an applied shared migration. A new roll-forward migration is usually preferred. Down reverses schema operations; it cannot magically restore data removed by a drop or narrowing.</p></details></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="6" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next >Next</button></div></footer></section>
+<section class="lesson" id="s6-panel-7" aria-labelledby="s6-title-7" hidden>
+<div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 08 / 08 · 10 MINUTES</span><h1 id="s6-title-7" tabindex="-1">Independent challenge and evidence</h1><p>Show what your model guarantees.</p></div>
+<div class="card s2-card"><h2>Challenge · distinguish values and constraints</h2><p>CatalogCode is now NOT NULL and unique, but can it be an empty string? Plan a rule that prevents blank codes using a CHECK constraint. Write the EF configuration and its SQL equivalent. Explain what you must inspect in existing data. This challenge is independent: the instructor can help clarify requirements, but you decide the solution.</p>
+<label class="s10-record">Your proposed SQL condition<textarea rows="3" data-save="challenge" placeholder="Write the condition and explain existing data checks."></textarea></label><p>If time permits, generate a migration in a disposable copy and inspect its SQL. Keep the submitted model at the required V3 unless the instructor requests the extension.</p>
+<h3>Quick recall</h3><p>If a tracked Item changes its quantity and you call SaveChangesAsync, what changes?</p><div class="s09-predict"><button class="button secondary s2-btn" data-correct="true">Stored row data</button><button class="button secondary s2-btn" data-correct="false">SQL schema</button><button class="button secondary s2-btn" data-correct="false">Migration history</button><p class="s09-feedback" role="status"></p></div>
+<p>What must happen before making an old nullable column required?</p><div class="s09-predict"><button class="button secondary s2-btn" data-correct="false">Drop all existing rows</button><button class="button secondary s2-btn" data-correct="true">Validate and populate missing values</button><button class="button secondary s2-btn" data-correct="false">Call AddDbContext again</button><p class="s09-feedback" role="status"></p></div></div>
+<div class="card s2-card"><h2>Submit your practical evidence</h2><p>Use <a href="downloads/evidence.md" download>the evidence checklist</a>. Screenshots should show your actual database and test results, not the worked code.</p>
+<label class="check"><input type="checkbox" data-save="ev1"><span>V1 history, count and original IDs/statuses.</span></label><label class="check"><input type="checkbox" data-save="ev2"><span>V2 migration and SQL, constraints/defaults, original records preserved.</span></label><label class="check"><input type="checkbox" data-save="ev3"><span>SQL and console test outputs for INSERT and UPDATE, including expected rejection reasons.</span></label><label class="check"><input type="checkbox" data-save="ev4"><span>V3 preflight, backfill code, metadata and matching original IDs.</span></label><label class="check"><input type="checkbox" data-save="ev5"><span>Complete Visual Studio solution ZIP with migrations; excludes bin, obj, .vs and private credentials.</span></label>
+<p><strong>Next lecture:</strong> apply the same workflow to a Category–Items relationship. We'll model the FK, reference and collection navigations, and load related data.</p></div>
+<div class="card s2-card" id="sources"><h2>Sources and downloads</h2><p>Adapted from Brian Gorman, <em>Practical Entity Framework Core 10</em>, Chapter 3 Activity 3-2 (pp. 108–112, defaults and migration management), Chapter 5 pp. 153–163 and Activity 5-1 pp. 175–178 (scalar constraints, defaults and indexes). The repository's ch05 item constraint listings inform the configuration. The catalogue-code backfill, precision changes and safe SQL test harness are course adaptations. We preserve the complete Session 09 Item model and defer audit inheritance and relationships.</p>
+<ul><li><a href="downloads/EF10_Session10_Student_Starter.zip" download>Fallback student starter (isolated V1 database)</a></li><li><a href="downloads/START-HERE.md" download>Getting started</a></li><li><a href="downloads/Constraint_Quick_Reference.md" download>Complete constraint and migration map</a></li><li><a href="downloads/01-preflight.sql" download>01 · V1 preflight</a></li><li><a href="downloads/02-verify-schema.sql" download>02 · Read-only schema verification</a></li><li><a href="downloads/03-test-constraints.sql" download>03 · Rollback test script</a></li><li><a href="downloads/04-preflight-codes.sql" download>04 · V3 planned-code preflight</a></li><li><a href="downloads/Application.Session10.cs.txt" download>EF test harness</a></li><li><a href="https://github.com/Apress/Practical-Entity-Framework-Core-10" target="_blank" rel="noopener">Gorman's source repository</a></li><li><a href="https://learn.microsoft.com/en-us/ef/core/modeling/entity-properties" target="_blank" rel="noopener">Microsoft Learn · entity properties</a></li><li><a href="https://learn.microsoft.com/en-us/ef/core/modeling/keys" target="_blank" rel="noopener">Keys</a> · <a href="https://learn.microsoft.com/en-us/ef/core/modeling/indexes" target="_blank" rel="noopener">Indexes and CHECK constraints</a> · <a href="https://learn.microsoft.com/en-us/ef/core/modeling/generated-properties" target="_blank" rel="noopener">Generated values</a></li><li><a href="https://learn.microsoft.com/en-us/ef/core/managing-schemas/migrations/managing" target="_blank" rel="noopener">Managing migrations</a></li></ul></div>
+<footer class="step-footer"><button class="button secondary s2-btn" data-prev >Previous</button><div class="step-actions"><button class="button s2-btn primary" data-complete="7" aria-pressed="false">✓ Mark step complete</button><button class="button secondary s2-btn" data-next disabled>Next</button></div></footer></section><p class="page-foot">TVET Interactive Codelab Studio · Database Management · Session 10</p>
+            </main>
+        </div>
+    </div>
+    <div class="toast" id="s6-toast" role="status"></div>
+    <dialog id="s6-reset-dialog" aria-labelledby="s6-reset-title">
+        <h2 id="s6-reset-title">Reset Session 10?</h2>
+        <p>This clears only this session’s saved browser progress and notes. It never changes SQL Server.</p>
+        <div class="button-row">
+            <button class="button s2-btn primary" id="s6-confirm-reset" type="button">Reset Session 10</button><button
+                class="button secondary s2-btn" id="s6-cancel-reset" type="button">Keep my progress</button>
+        </div>
+    </dialog><noscript>
+        <p class="noscript">Enable JavaScript to navigate the codelab. The starter and references are available in the
+            downloads folder.</p>
+    </noscript>
+</body>
+
+</html>

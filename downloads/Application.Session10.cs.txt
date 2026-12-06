@@ -1,0 +1,130 @@
+using EF10_InventoryModels;
+using EF10_InventoryDBLibrary;
+using Microsoft.EntityFrameworkCore;
+
+namespace EF10_InventoryManager;
+
+// Replace Application.cs ONLY after ConfigureItemSchema has been applied.
+// All write probes are explicitly rolled back; no existing rows are changed.
+public class Application
+{
+    private readonly InventoryDbContext _db;
+    public Application(InventoryDbContext db) => _db = db;
+
+    public async Task DoWorkAsync()
+    {
+        Console.WriteLine("Session 10 | Media Inventory · constraint tests");
+        if (!await _db.Database.CanConnectAsync())
+        {
+            Console.WriteLine("Cannot connect. Check connection and migrations.");
+            return;
+        }
+
+        Console.WriteLine("Database: " + _db.Database.GetDbConnection().Database);
+        Console.WriteLine("1. List existing items and codes");
+        Console.WriteLine("2. Prove INSERT constraints (rollback)");
+        Console.WriteLine("3. Prove UPDATE constraints (rollback)");
+        Console.Write("Choose: ");
+        switch (Console.ReadLine())
+        {
+            case "1":
+                var items = await _db.Items.AsNoTracking().OrderBy(i => i.Id).ToListAsync();
+                foreach (var item in items)
+                    Console.WriteLine($"{item.Id} | {item.Name} | qty {item.Quantity} | active {item.IsActive} | code {item.CatalogCode ?? "(missing)"}");
+                Console.WriteLine($"Rows: {items.Count}");
+                break;
+            case "2":
+                await AttemptAsync("Valid item", false, async () =>
+                {
+                    var item = NewItem();
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                    Console.WriteLine($"Generated ID: {item.Id}; active: {item.IsActive}; created: {item.CreatedDate:O}");
+                });
+                await AttemptAsync("Negative quantity", true, async () =>
+                {
+                    var item = NewItem();
+                    item.Quantity = -1;
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                });
+                await AttemptAsync("Duplicate name", true, async () =>
+                {
+                    var name = await _db.Items.AsNoTracking().OrderBy(i => i.Id)
+                        .Select(i => i.Name).FirstOrDefaultAsync();
+                    if (name is null) throw new InvalidOperationException("Seed Version 1 first.");
+                    var item = NewItem();
+                    item.Name = name;
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                });
+                await AttemptAsync("Negative optional price", true, async () =>
+                {
+                    var item = NewItem();
+                    item.PurchasePrice = -0.01m;
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                });
+                break;
+            case "3":
+                var id = await _db.Items.AsNoTracking().OrderBy(i => i.Id)
+                    .Select(i => (int?)i.Id).FirstOrDefaultAsync();
+                if (id is null) { Console.WriteLine("Seed Version 1 first."); return; }
+                await AttemptAsync("Valid UPDATE", false, async () =>
+                {
+                    var item = (await _db.Items.FindAsync(id.Value))!;
+                    item.Quantity = 5;
+                    await _db.SaveChangesAsync(); // tracked entity; Update() is not needed
+                    Console.WriteLine($"Id {item.Id}, temporary quantity = {item.Quantity}");
+                });
+                await AttemptAsync("Invalid UPDATE", true, async () =>
+                {
+                    var item = (await _db.Items.FindAsync(id.Value))!;
+                    item.Quantity = -5;
+                    await _db.SaveChangesAsync();
+                });
+                var restored = await _db.Items.AsNoTracking().SingleAsync(i => i.Id == id.Value);
+                Console.WriteLine($"Original quantity after rollback: {restored.Quantity}");
+                break;
+            default:
+                Console.WriteLine("No operation selected.");
+                break;
+        }
+    }
+
+    private static Item NewItem()
+    {
+        string token = "S10-" + Guid.NewGuid().ToString("N")[..12];
+        return new Item
+        {
+            Name = token,
+            Quantity = 1,
+            CatalogCode = token,
+            CreatedByUserId = "session10-probe"
+            // CreatedDate and active/sale defaults are configured in the EF model.
+        };
+    }
+
+    private async Task AttemptAsync(string label, bool expectFailure, Func<Task> operation)
+    {
+        _db.ChangeTracker.Clear();
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            await operation();
+            Console.WriteLine(expectFailure ? $"{label}: UNEXPECTED success." : $"{label}: PASS");
+        }
+        catch (DbUpdateException ex)
+        {
+            // Verify the SQL Server reason, not merely that some exception happened.
+            Console.WriteLine($"{label}: {(expectFailure ? "Rejected; inspect reason" : "UNEXPECTED failure")}");
+            Console.WriteLine(ex.GetBaseException().Message);
+        }
+        finally
+        {
+            await transaction.RollbackAsync();
+            _db.ChangeTracker.Clear();
+            Console.WriteLine("Rolled back.\n");
+        }
+    }
+}
