@@ -674,8 +674,9 @@ public string Name { get; set; } = string.Empty;</code></pre>
                                 </tbody>
                             </table>
                         </div>
-                        <p><strong>Rule:</strong> Unique Name is a course business rule, independent from the PK. Real
-                            titles may repeat; a different business design could require a composite unique index.</p>
+                       <p><strong>Rule:</strong> In our inventory system, each title is represented by a single record. Therefore, <code>Name</code> must be unique, while <code>Id</code> remains the primary key.</p>
+
+<p><strong>Further exploration:</strong> If the system needs to store different editions of the same title, we could allow duplicate names and enforce uniqueness on the combination of <code>Name</code> and <code>Edition</code> using a composite unique index (Example 7).</p>
                     </div>
                     <details class="card s2-card">
                         <summary>Self-study · Example 7 · Alternate key and composite UNIQUE</summary>
