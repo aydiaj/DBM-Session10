@@ -30,7 +30,7 @@ public class Application
             case "1":
                 var items = await _db.Items.AsNoTracking().OrderBy(i => i.Id).ToListAsync();
                 foreach (var item in items)
-                    Console.WriteLine($"{item.Id} | {item.Name} | qty {item.Quantity} | active {item.IsActive} | code {item.CatalogCode ?? "(missing)"}");
+                    Console.WriteLine($"{item.Id} | {item.Name} | qty {item.Quantity} | on sale {item.IsOnSale} | code {item.CatalogCode ?? "(missing)"}");
                 Console.WriteLine($"Rows: {items.Count}");
                 break;
             case "2":
@@ -39,7 +39,7 @@ public class Application
                     var item = NewItem();
                     _db.Items.Add(item);
                     await _db.SaveChangesAsync();
-                    Console.WriteLine($"Generated ID: {item.Id}; active: {item.IsActive}; created: {item.CreatedDate:O}");
+                    Console.WriteLine($"Generated ID: {item.Id}; on sale: {item.IsOnSale}");
                 });
                 await AttemptAsync("Negative quantity", true, async () =>
                 {
@@ -99,9 +99,8 @@ public class Application
         {
             Name = token,
             Quantity = 1,
-            CatalogCode = token,
-            CreatedByUserId = "session10-probe"
-            // CreatedDate and active/sale defaults are configured in the EF model.
+            CatalogCode = token
+            // IsOnSale has a database default in the model.
         };
     }
 

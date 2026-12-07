@@ -1,6 +1,6 @@
 -- READ ONLY. Run after ConfigureItemSchema, before RequireCatalogCode.
-IF DB_NAME() NOT IN (N'DBM_CodeFirst_MediaCatalog',
-    N'DBM_CodeFirst_MediaCatalog_S10_Practice', N'DBM_CodeFirst_MediaCatalog_S10_Instructor')
+IF DB_NAME() NOT IN (N'DBM_CodeFirst_MediaInventory',
+    N'DBM_CodeFirst_MediaInventory_S10_Practice', N'DBM_CodeFirst_MediaInventory_S10_Instructor')
     THROW 51000, 'Select the Session 09/10 media catalog database.', 1;
 SELECT Id, Name, CatalogCode,
     COALESCE(CatalogCode, CONCAT(N'MEDIA-', CONVERT(nvarchar(11), Id))) AS PlannedCode

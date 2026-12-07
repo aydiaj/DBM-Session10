@@ -21,7 +21,7 @@ The SQL is a prediction/reference. EF migrations, not manual DDL, manage the lab
 | SQL-generated default | — | HasDefaultValueSql("SYSUTCDATETIME()") |
 | CHECK | Range only validates when an application explicitly invokes validation | ToTable(t => t.HasCheckConstraint("CK_Items_Quantity", "[Quantity] >= 0")) |
 | Computed column | — | HasComputedColumnSql("[Quantity] * [CurrentValue]", stored: true) |
-| FOREIGN KEY | ForeignKey attribute; conventions | HasOne<Category>().WithMany().HasForeignKey(i => i.CategoryId) |
+| FOREIGN KEY | ForeignKey attribute; conventions | HasOne(i => i.Category).WithMany(c => c.Items).HasForeignKey(i => i.CategoryId) |
 
 Primary key and value generation are distinct. An alternate key is an EF identity target for foreign keys, so prefer a unique index for mutable values that merely need uniqueness. A unique SQL constraint differs from a unique index. CHECK accepts UNKNOWN for NULL, so pair it with NOT NULL if a value is required. A C# Range attribute is not a SQL CHECK constraint or automatic EF SaveChanges validation. Default applies when the database receives no explicit value, not to old values or all UPDATEs. EF-specific attributes require an EF Core reference in the entity project; we keep the models library plain and use Fluent API for them.
 
@@ -50,6 +50,6 @@ dotnet ef database update --project ../EF10_InventoryDBLibrary --startup-project
 dotnet ef migrations remove --project ../EF10_InventoryDBLibrary --startup-project .
 ```
 
-Use your actual previous migration name if not InitialCreate. Remove only the last unapplied migration; on a disposable database, update to the prior migration first if it was applied. Never remove applied shared migrations.
+Without a target, database update applies all pending migrations in migration-ID order; with a target it stops at that migration (or reverts later migrations if already applied). Use migrations list and __EFMigrationsHistory to check the current state. Use your actual previous migration name if not InitialCreate. Remove only the last unapplied migration; on a disposable database, update to the prior migration first if it was applied. Never remove applied shared migrations.
 
 References: Brian Gorman, Practical Entity Framework Core 10, Chapter 3 Activity 3-2; Chapter 5 pp. 153–163, Activity 5-1 pp. 175–178; repository Listings ch05/Listing0516 and Listing0517. Microsoft Learn: https://learn.microsoft.com/ef/core/modeling/ and https://learn.microsoft.com/ef/core/managing-schemas/migrations/.
