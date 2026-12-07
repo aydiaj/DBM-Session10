@@ -5,7 +5,7 @@
   const panels = $$('.lesson');
   const n = panels.length;
   // Session 10 has independent local progress.
-  const KEY = 'dbm-session10-schema-evolution-progress-v3';
+  const KEY = 'dbm-session10-schema-evolution-progress-v5';
   const THEME = 'dbm-session10-schema-evolution-theme-v1';
   let state = { completed: [], values: {} };
   try {

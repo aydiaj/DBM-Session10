@@ -53,3 +53,25 @@ dotnet ef migrations remove --project ../EF10_InventoryDBLibrary --startup-proje
 Without a target, database update applies all pending migrations in migration-ID order; with a target it stops at that migration (or reverts later migrations if already applied). Use migrations list and __EFMigrationsHistory to check the current state. Use your actual previous migration name if not InitialCreate. Remove only the last unapplied migration; on a disposable database, update to the prior migration first if it was applied. Never remove applied shared migrations.
 
 References: Brian Gorman, Practical Entity Framework Core 10, Chapter 3 Activity 3-2; Chapter 5 pp. 153–163, Activity 5-1 pp. 175–178; repository Listings ch05/Listing0516 and Listing0517. Microsoft Learn: https://learn.microsoft.com/ef/core/modeling/ and https://learn.microsoft.com/ef/core/managing-schemas/migrations/.
+
+## Worked row examples (predict before applying)
+
+| Rule | Existing or input values | Outcome |
+|---|---|---|
+| PK | Existing Id=1, another Id=1 | Rejected |
+| IDENTITY | Omit Id for a valid new row | Generated Id |
+| Composite PK | Existing (1,10); new (1,20); new (1,10) | Accepted then rejected |
+| NOT NULL / NULL | Name=NULL; Description=NULL | Rejected; accepted |
+| Length | Code MEDIA-1; 33 characters | Accepted; rejected |
+| Precision | 100000000.00 | Overflow for (10,2), fits (12,2) |
+| UNIQUE | Existing Top Gun; new Top Gun | Rejected even with a different Id |
+| Alternate key | Existing MEDIA-1; another MEDIA-1 | Rejected |
+| DEFAULT | Omit IsOnSale; explicitly send 1 | 0; 1 |
+| CHECK | Quantity=0; Quantity=-1 | Accepted; rejected |
+| Nullable CHECK | PurchasePrice=NULL; PurchasePrice=-1 | Accepted; rejected |
+| FK | Categories contains 1 and 2; CategoryId=1, NULL, 99 | Accepted, accepted, rejected |
+| Computed column | Quantity=3, CurrentValue=10.00 | StockValue=30.00 (reference only) |
+
+Composite key, alternate key, edition and computed-column examples are reference illustrations; do not add them to the actual schema in this lab. The actual Items table starts with eight columns, then nine in V2/V3 and ten in V4.
+
+In Step 07 apply the optional one-to-many relationship. Create the unique Category.Name index. Save parent records first to obtain generated IDs, then save new Items with those IDs. Never assume fixed identity values.

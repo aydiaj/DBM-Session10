@@ -1,0 +1,184 @@
+using EF10_InventoryModels;
+using EF10_InventoryDBLibrary;
+using Microsoft.EntityFrameworkCore;
+
+namespace EF10_InventoryManager;
+
+// Replace Application.cs ONLY after AddCategoryRelationship has been applied.
+// Options 2 and 3 roll back. Option 4 saves related data deliberately.
+public class Application
+{
+    private readonly InventoryDbContext _db;
+    public Application(InventoryDbContext db) => _db = db;
+
+    public async Task DoWorkAsync()
+    {
+        Console.WriteLine("Session 10 | Media Inventory · constraint tests");
+        if (!await _db.Database.CanConnectAsync())
+        {
+            Console.WriteLine("Cannot connect. Check connection and migrations.");
+            return;
+        }
+
+        Console.WriteLine("Database: " + _db.Database.GetDbConnection().Database);
+        Console.WriteLine("1. List existing items and codes");
+        Console.WriteLine("2. Prove INSERT constraints (rollback)");
+        Console.WriteLine("3. Prove UPDATE constraints (rollback)");
+        Console.WriteLine("4. Add categories and related items (permanent)");
+        Console.Write("Choose: ");
+        switch (Console.ReadLine())
+        {
+            case "1":
+                var items = await _db.Items.AsNoTracking().OrderBy(i => i.Id).ToListAsync();
+                foreach (var item in items)
+                    Console.WriteLine($"{item.Id} | {item.Name} | qty {item.Quantity} | on sale {item.IsOnSale} | code {item.CatalogCode ?? "(missing)"}");
+                Console.WriteLine($"Rows: {items.Count}");
+                break;
+            case "2":
+                await AttemptAsync("Valid item", false, async () =>
+                {
+                    var item = NewItem();
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                    Console.WriteLine($"Generated ID: {item.Id}; on sale: {item.IsOnSale}");
+                });
+                await AttemptAsync("Negative quantity", true, async () =>
+                {
+                    var item = NewItem();
+                    item.Quantity = -1;
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                });
+                await AttemptAsync("Duplicate name", true, async () =>
+                {
+                    var name = await _db.Items.AsNoTracking().OrderBy(i => i.Id)
+                        .Select(i => i.Name).FirstOrDefaultAsync();
+                    if (name is null) throw new InvalidOperationException("Seed Version 1 first.");
+                    var item = NewItem();
+                    item.Name = name;
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                });
+                await AttemptAsync("Negative optional price", true, async () =>
+                {
+                    var item = NewItem();
+                    item.PurchasePrice = -0.01m;
+                    _db.Items.Add(item);
+                    await _db.SaveChangesAsync();
+                });
+                break;
+            case "3":
+                var id = await _db.Items.AsNoTracking().OrderBy(i => i.Id)
+                    .Select(i => (int?)i.Id).FirstOrDefaultAsync();
+                if (id is null) { Console.WriteLine("Seed Version 1 first."); return; }
+                await AttemptAsync("Valid UPDATE", false, async () =>
+                {
+                    var item = (await _db.Items.FindAsync(id.Value))!;
+                    item.Quantity = 5;
+                    await _db.SaveChangesAsync(); // tracked entity; Update() is not needed
+                    Console.WriteLine($"Id {item.Id}, temporary quantity = {item.Quantity}");
+                });
+                await AttemptAsync("Invalid UPDATE", true, async () =>
+                {
+                    var item = (await _db.Items.FindAsync(id.Value))!;
+                    item.Quantity = -5;
+                    await _db.SaveChangesAsync();
+                });
+                var restored = await _db.Items.AsNoTracking().SingleAsync(i => i.Id == id.Value);
+                Console.WriteLine($"Original quantity after rollback: {restored.Quantity}");
+                break;
+            case "4":
+                await AddRelatedDataAsync();
+                break;
+            default:
+                Console.WriteLine("No operation selected.");
+                break;
+        }
+    }
+
+    private async Task AddRelatedDataAsync()
+    {
+        // 1. Add the parent rows, using the existing row if it is already present.
+        var movies = await GetOrCreateCategoryAsync("Movies");
+        var books = await GetOrCreateCategoryAsync("Books");
+        await _db.SaveChangesAsync(); // SQL Server generates IDs for new categories.
+        Console.WriteLine($"Movies ID: {movies.Id}; Books ID: {books.Id}");
+
+        // 2. Add two new dependent rows. Assign actual generated foreign keys.
+        await AddItemIfAvailableAsync("S10 - The Hobbit", "S10-HOBBIT", books.Id);
+        await AddItemIfAvailableAsync("S10 - The Matrix", "S10-MATRIX", movies.Id);
+
+        // 3. Link two existing tracked items, only if they have no category.
+        var existingMovies = await _db.Items
+            .Where(i => (i.Name == "Top Gun" || i.Name == "Star Wars")
+                && i.CategoryId == null).ToListAsync();
+        foreach (var item in existingMovies)
+            item.CategoryId = movies.Id;
+
+        await _db.SaveChangesAsync(); // INSERT new items and UPDATE tracked existing items.
+
+        Console.WriteLine("Saved Categories:");
+        foreach (var c in await _db.Categories.AsNoTracking().OrderBy(c => c.Id).ToListAsync())
+            Console.WriteLine($"{c.Id} | {c.Name}");
+        Console.WriteLine("Saved Items (scalar foreign key):");
+        foreach (var item in await _db.Items.AsNoTracking().OrderBy(i => i.Id).ToListAsync())
+            Console.WriteLine($"{item.Id} | {item.Name} | {item.CatalogCode} | CategoryId: {item.CategoryId?.ToString() ?? "NULL"}");
+    }
+
+    private async Task<Category> GetOrCreateCategoryAsync(string name)
+    {
+        var category = await _db.Categories.SingleOrDefaultAsync(c => c.Name == name);
+        if (category is not null) return category;
+        category = new Category { Name = name };
+        _db.Categories.Add(category);
+        return category;
+    }
+
+    private async Task AddItemIfAvailableAsync(string name, string code, int categoryId)
+    {
+        if (await _db.Items.AnyAsync(i => i.Name == name || i.CatalogCode == code))
+        {
+            Console.WriteLine($"Skipped {name}: name or code already exists. Inspect the existing row.");
+            return;
+        }
+        _db.Items.Add(new Item
+        {
+            Name = name, CatalogCode = code, Quantity = 1, CategoryId = categoryId
+        });
+    }
+
+    private static Item NewItem()
+    {
+        string token = "S10-" + Guid.NewGuid().ToString("N")[..12];
+        return new Item
+        {
+            Name = token,
+            Quantity = 1,
+            CatalogCode = token
+            // IsOnSale has a database default in the model.
+        };
+    }
+
+    private async Task AttemptAsync(string label, bool expectFailure, Func<Task> operation)
+    {
+        _db.ChangeTracker.Clear();
+        await using var transaction = await _db.Database.BeginTransactionAsync();
+        try
+        {
+            await operation();
+            Console.WriteLine(expectFailure ? $"{label}: UNEXPECTED success." : $"{label}: PASS");
+        }
+        catch (DbUpdateException ex)
+        {
+            // Verify the SQL Server reason, not merely that some exception happened.
+            Console.WriteLine($"{label}: {(expectFailure ? "Rejected; inspect reason" : "UNEXPECTED failure")}");
+            Console.WriteLine(ex.GetBaseException().Message);
+        }
+        finally
+        {
+            await transaction.RollbackAsync();
+            _db.ChangeTracker.Clear();
+            Console.WriteLine("Rolled back.\n");
+        }
+    }
+}
