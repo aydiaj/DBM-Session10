@@ -416,17 +416,29 @@ public string Name { get; set; } = string.Empty;</code></pre>
                                 <code>entity.Property(i =&gt; i.IsOnSale).HasDefaultValue(false);</code>.
                             </p>
                         </details>
-                        <h3>Try it on an UPDATE</h3>
-                        <p><code>Star Wars</code> is already on sale (<code>IsOnSale = 1</code>). An
-                            <code>UPDATE</code> changes only <code>Quantity</code> from 3 to 4.
-                            What is <code>IsOnSale</code> after the update?
+                        <h3>Can a stock correction save a negative quantity?</h3>
+                        <p>During a stock check, a colleague enters <code>-1</code> for an existing item directly
+                            in SSMS. Predict what this statement would do.</p>
+                        <div class="code-shell">
+                            <div class="code-head"><span>SQL Server · stock correction</span></div>
+                            <pre tabindex="0"><code>UPDATE dbo.Items
+SET Quantity = -1
+WHERE Id = 2;</code></pre>
+                        </div>
+                        <p>Assume item <code>2</code> exists. In V1, is <code>INT NOT NULL</code> enough to stop this
+                            update? What rule in V2 rejects a negative quantity on both <code>INSERT</code> and
+                            <code>UPDATE</code>?
                         </p>
                         <details>
-                            <summary>Show the answer</summary>
-                            <p>It stays <code>1</code>. An update to <code>Quantity</code> leaves the stored value
-                                of <code>IsOnSale</code> alone.</p>
+                            <summary>Show what V1 and V2 do</summary>
+                            <p>V1 accepts the update because <code>-1</code> is a valid, non-null integer.</p>
+                            <p>V2 rejects the update and keeps the original quantity.
+                                <code>CHECK ([Quantity] &gt;= 0)</code> enforces the rule in SQL Server for
+                                both new and existing rows.
+                            </p>
                         </details>
-                        <p>When you can explain all four results, continue to Step 03 to edit the model and context.</p>
+                        <p>Once you can explain the three inserts and the stock update, continue to Step 03
+                            to edit the model and context.</p>
                     </div>
                     <div class="card s2-card">
                         <h2>Self-study examples and configuration maps</h2>
