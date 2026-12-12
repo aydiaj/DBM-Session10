@@ -262,31 +262,76 @@ SELECT COUNT(*) AS ItemCount FROM dbo.Items;</code></pre>
                 <section class="lesson" id="s6-panel-1" aria-labelledby="s6-title-1" hidden>
                     <div class="panel-head"><span class="section-kicker">SESSION 10 · STEP 02 / 08 · 15 MINUTES</span>
                         <h1 id="s6-title-1" tabindex="-1">SQL to model configuration</h1>
-                        <p>Three ways to express the same database requirement · worked row examples first,
-                            configuration map second</p>
+                        <p>Predict what the Session 09 database will store, then match each new rule to its EF Core
+                            configuration.</p>
                     </div>
                     <div class="card s2-card">
-                        <h2>15-minute guided review</h2>
-                        <p>Recall the constraints you know from SQL. Work through the UNIQUE, DEFAULT and CHECK row
-                            examples now; use the expandable examples for all other constraints as self-study. The
-                            actual business requirements for Items are in Step 03.</p>
+                        <h2>What can go wrong with the current catalogue?</h2>
+                        <p>Imagine you are checking an inventory import. The database still uses the eight-column
+                            <code>Items</code> table you built in Session 09. Assume each example is a separate SQL
+                            <code>INSERT</code> and all values outside the example are valid.
+                        </p>
+                        <p>Decide what SQL Server will do in V1 before opening the answer.</p>
+                        <details>
+                            <summary><code>Top Gun</code> is already stored. A new row repeats the name and gets a new
+                                ID.</summary>
+                            <p>Accepted. The primary key keeps <code>Id</code> unique. V1 has no uniqueness rule on
+                                <code>Name</code>.</p>
+                        </details>
+                        <details>
+                            <summary>A row arrives with <code>Quantity = -1</code>.</summary>
+                            <p>Accepted. <code>INT NOT NULL</code> requires an integer value, and <code>-1</code> is an
+                                integer.</p>
+                        </details>
+                        <details>
+                            <summary>A row with a new title omits <code>IsOnSale</code>.</summary>
+                            <p>Rejected. V1 requires a value for this column and has no SQL default to supply one.</p>
+                        </details>
+                        <h3>What must Version 2 do?</h3>
+                        <ul>
+                            <li>Store one record per title in this lab. Keep <code>Id</code> as the primary key
+                                and enforce a separate uniqueness rule on <code>Name</code>.</li>
+                            <li>Accept zero copies and reject negative quantities. Accept unknown prices as
+                                <code>NULL</code> and reject prices below zero.
+                            </li>
+                            <li>Start new items off sale when the <code>INSERT</code> omits <code>IsOnSale</code>.</li>
+                        </ul>
+                        <p>Step 03 shows the complete V2 specification, including a catalogue code and room for
+                            longer descriptions and larger prices. For this step, you can work through the
+                            examples on your phone or on paper.</p>
                     </div>
                     <div class="card s2-card">
-                        <h2>What does EF Core know?</h2>
-                        <p>EF builds a metadata model from the entity, attributes and configuration. The SQL Server
-                            provider translates that model into relational types and schema operations. When they
-                            conflict, Fluent configuration normally overrides annotations, which override conventions.
+                        <h2>How does EF Core learn these rules?</h2>
+                        <p>EF Core builds a model from conventions, data annotations and Fluent API. The SQL Server
+                            provider uses that model to generate migration SQL. Applying the migration changes
+                            the database. For conflicting settings on the same property, the priority is
+                            <strong>Fluent API &gt; data annotations &gt; conventions</strong>.
                         </p>
                         <div class="s06-flow">
                             <div class="s06-flow-node"><span>1</span><strong>Conventions</strong>
-                                <p><code>Id</code> becomes a key. Non-nullable value types and non-nullable reference
-                                    types (with NRT enabled) are required.</p>
+                                <p>EF recognizes <code>Id</code> as the primary key. The starter has nullable reference
+                                    types
+                                    enabled in <code>Directory.Build.props</code>, so EF reads text
+                                    properties in <code>Item.cs</code> this way by convention.</p>
+                                <ul>
+                                    <li><code>Name</code> is declared as <code>string</code>, a non-nullable
+                                        reference type. EF Core treats it as required and maps it to
+                                        <code>NOT NULL</code>.</li>
+                                    <li><code>Description</code> is declared as <code>string?</code>, a nullable
+                                        reference type. EF Core treats it as optional and maps it to <code>NULL</code>.
+                                    </li>
+                                </ul>
                             </div>
                             <div class="s06-flow-node"><span>2</span><strong>Data annotations</strong>
-                                <p><code>[StringLength(100)]</code> supplies explicit configuration.</p>
+                                <p><code>[Required]</code> makes <code>Name</code> required and
+                                    <code>[StringLength(100)]</code>
+                                    sets its length limit. Both attributes sit above the property in
+                                    <code>Item.cs</code>.</p>
                             </div>
                             <div class="s06-flow-node"><span>3</span><strong>Fluent API</strong>
-                                <p><code>HasMaxLength(100)</code> defines model behavior in the context.</p>
+                                <p><code>HasMaxLength(100)</code> belongs in the <code>Item</code> block of
+                                    <code>OnModelCreating</code> in <code>InventoryDbContext.cs</code>.
+                                </p>
                             </div>
                         </div>
                         <h3>One property, two explicit approaches</h3>
@@ -314,657 +359,765 @@ public string Name { get; set; } = string.Empty;</code></pre>
                                     class="copy copy-btn" type="button">Copy code</button></div>
                             <pre tabindex="0"><code>Name NVARCHAR(100) NOT NULL</code></pre>
                         </div>
-                        <p>Both describe the schema, so choose one consistent representation. We already have the Name
-                            annotations from Session 09; keep them.</p>
+                        <p>Both examples map <code>Name</code> to the same SQL column. In this lab, keep
+                            the <code>Name</code> attributes from Session 09.</p>
+                        <details>
+                            <summary>Quick check. If Fluent API sets 150 and the attribute sets 100, which length does
+                                EF use?</summary>
+                            <p>150. The Fluent API setting wins for that property. This is a prediction
+                                exercise. The actual lab keeps <code>Name</code> at 100.</p>
+                        </details>
                     </div>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 1 · PRIMARY KEY and IDENTITY are not the same</summary>
-                        <div class="card s2-card">
-                            <h2>Example 1 · PRIMARY KEY and IDENTITY are not the same</h2>
-                            <p>Assume Items already has Id 1 = Top Gun and Id 2 = Star Wars. Predict the next INSERT.
+                    <div class="card s2-card">
+                        <h2>Predict what changes in V2</h2>
+                        <p>Return to the same three rows. For each one, predict what will happen after the V2
+                            migration is applied and name the rule responsible. Open the answer to check both.</p>
+                        <details>
+                            <summary>1. A new row repeats <code>Top Gun</code> with a different <code>Id</code>.
+                            </summary>
+                            <p>Rejected. <code>entity.HasIndex(i =&gt; i.Name).IsUnique();</code> creates a
+                                <strong>unique index</strong> on <code>Name</code>, so two rows cannot share that name.
                             </p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Attempt</th>
-                                            <th>Id</th>
-                                            <th>Name</th>
-                                            <th>Result / why</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>INSERT, omit Id</td>
-                                            <td>generated (e.g. 3)</td>
-                                            <td>Star Trek</td>
-                                            <td>Accepted: SQL Server assigns a new identity</td>
-                                        </tr>
-                                        <tr>
-                                            <td>INSERT with existing Id (if explicit keys allowed)</td>
-                                            <td>1</td>
-                                            <td>Another title</td>
-                                            <td>Rejected: duplicate primary key</td>
-                                        </tr>
-                                        <tr>
-                                            <td>INSERT a NULL key</td>
-                                            <td>NULL</td>
-                                            <td>Another title</td>
-                                            <td>Rejected: key cannot be NULL</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> PRIMARY KEY uniquely identifies a row. IDENTITY generates numbers;
-                                it does not itself define uniqueness. Numbers can have gaps. A manually assigned key,
-                                e.g. a room number, can use ValueGeneratedNever().</p>
-                        </div>
-                    </details>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 2 · Composite PRIMARY KEY</summary>
-                        <div class="card s2-card">
-                            <h2>Example 2 · Composite PRIMARY KEY</h2>
-                            <p>A future ItemTags junction table identifies each pair (ItemId, TagId). Assume the
-                                referenced items and tags exist. Rows 1–3 are stored; row 4 is a new attempt.</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>ItemId</th>
-                                            <th>TagId</th>
-                                            <th>Result</th>
-                                            <th>Why</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>1</td>
-                                            <td>10</td>
-                                            <td>Accepted</td>
-                                            <td>First pair</td>
-                                        </tr>
-                                        <tr>
-                                            <td>1</td>
-                                            <td>20</td>
-                                            <td>Accepted</td>
-                                            <td>Same item, different tag</td>
-                                        </tr>
-                                        <tr>
-                                            <td>2</td>
-                                            <td>10</td>
-                                            <td>Accepted</td>
-                                            <td>Different item, same tag</td>
-                                        </tr>
-                                        <tr>
-                                            <td>1</td>
-                                            <td>10</td>
-                                            <td>Rejected</td>
-                                            <td>The entire pair already exists</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> PRIMARY KEY (ItemId, TagId) / HasKey(x =&gt; new { x.ItemId,
-                                x.TagId }). Each column may repeat; the combination may not. This is a reference
-                                example; do not create ItemTags in Session 10.</p>
-                        </div>
-                    </details>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 3 · NOT NULL versus NULL</summary>
-                        <div class="card s2-card">
-                            <h2>Example 3 · NOT NULL versus NULL</h2>
-                            <p>Name is required; Description and PurchasePrice are optional.</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Name</th>
-                                            <th>Description</th>
-                                            <th>PurchasePrice</th>
-                                            <th>Result</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>Top Gun</td>
-                                            <td>Blu-ray</td>
-                                            <td>12.50</td>
-                                            <td>Valid</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Star Trek</td>
-                                            <td>NULL</td>
-                                            <td>NULL</td>
-                                            <td>Valid: optional values</td>
-                                        </tr>
-                                        <tr>
-                                            <td>NULL</td>
-                                            <td>DVD</td>
-                                            <td>10.00</td>
-                                            <td>Rejected: Name NOT NULL</td>
-                                        </tr>
-                                        <tr>
-                                            <td>"" (empty string)</td>
-                                            <td>DVD</td>
-                                            <td>10.00</td>
-                                            <td>NOT NULL alone permits it</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> Non-nullable property → required; nullable property → optional.
-                                With NRT enabled, string is required and string? is optional. SQL NULL differs from an
-                                empty string or zero.</p>
-                        </div>
-                    </details>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 4 · NVARCHAR / VARCHAR and length</summary>
-                        <div class="card s2-card">
-                            <h2>Example 4 · NVARCHAR / VARCHAR and length</h2>
-                            <p>Consider CatalogCode limited to 32 characters and Name limited to 100.</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Column</th>
-                                            <th>Value</th>
-                                            <th>Result</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>Name</td>
-                                            <td>كتاب</td>
-                                            <td>Accepted: nvarchar supports Unicode</td>
-                                        </tr>
-                                        <tr>
-                                            <td>CatalogCode</td>
-                                            <td>MEDIA-001</td>
-                                            <td>Accepted: 9 characters</td>
-                                        </tr>
-                                        <tr>
-                                            <td>CatalogCode</td>
-                                            <td>33 letters A</td>
-                                            <td>Rejected: exceeds 32</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Name</td>
-                                            <td>101 letters X</td>
-                                            <td>Rejected: exceeds 100</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> HasMaxLength(n) limits storage length; IsUnicode(false) chooses
-                                non-Unicode mapping where suitable. Table/column names can be mapped separately:
-                                Item.Name may map to Items.ItemName; the stored value stays the same. Our lab retains
-                                Name.</p>
-                        </div>
-                    </details>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 5 · DECIMAL precision and scale</summary>
-                        <div class="card s2-card">
-                            <h2>Example 5 · DECIMAL precision and scale</h2>
-                            <p>DECIMAL(10,2) has 10 total digits, 2 after the decimal point. V2 widens it to
-                                DECIMAL(12,2).</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Attempted price</th>
-                                            <th>DECIMAL(10,2)</th>
-                                            <th>DECIMAL(12,2)</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>12.50</td>
-                                            <td>Fits</td>
-                                            <td>Fits</td>
-                                        </tr>
-                                        <tr>
-                                            <td>99999999.99</td>
-                                            <td>Fits</td>
-                                            <td>Fits</td>
-                                        </tr>
-                                        <tr>
-                                            <td>100000000.00</td>
-                                            <td>Overflow</td>
-                                            <td>Fits</td>
-                                        </tr>
-                                        <tr>
-                                            <td>12.345</td>
-                                            <td>Rounded to 12.35</td>
-                                            <td>Rounded to 12.35</td>
-                                        </tr>
-                                        <tr>
-                                            <td>NULL</td>
-                                            <td>Fits nullable column</td>
-                                            <td>Fits nullable column</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> Precision and scale control representable numbers; a CHECK
-                                separately prevents negative prices. Scale conversion can round an input, so validate
-                                desired precision in the application.</p>
-                        </div>
-                    </details>
-                    <details class="card s2-card">
-                        <summary>Self-study · Configuration map · keep for reference</summary>
-                        <div class="card s2-card">
-                            <h2>Configuration map · keep for reference</h2>
-                            <p>Use the worked row examples above to explain the rules before consulting the mapping
-                                table. Compare each rule with what you already know in SQL. EF-specific attributes such
-                                as <code>[Precision]</code>, <code>[Index]</code> and <code>[PrimaryKey]</code> require
-                                an EF Core reference; we keep the models library plain and use Fluent API where
-                                appropriate.</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>SQL Server</th>
-                                            <th>Annotations / convention</th>
-                                            <th>Fluent API</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>Table name</td>
-                                            <td><code>[Table("Items")]</code></td>
-                                            <td><code>ToTable("Items")</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Column name</td>
-                                            <td><code>[Column("ItemName")]</code></td>
-                                            <td><code>HasColumnName("ItemName")</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>PRIMARY KEY</td>
-                                            <td>Id convention; <code>[Key]</code></td>
-                                            <td><code>HasKey(i =&gt; i.Id)</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Composite PRIMARY KEY</td>
-                                            <td><code>[PrimaryKey(...)]</code> on class</td>
-                                            <td><code>HasKey(e =&gt; new { e.A, e.B })</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>IDENTITY(1,1)</td>
-                                            <td>Integer PK convention;
-                                                <code>[DatabaseGenerated(DatabaseGeneratedOption.Identity)]</code></td>
-                                            <td><code>UseIdentityColumn(1, 1)</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>Manually assigned key</td>
-                                            <td><code>[DatabaseGenerated(DatabaseGeneratedOption.None)]</code></td>
-                                            <td><code>ValueGeneratedNever()</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>NOT NULL / NULL</td>
-                                            <td>Non-nullable or nullable types; <code>[Required]</code></td>
-                                            <td><code>IsRequired()</code> / <code>IsRequired(false)</code> where the CLR
-                                                property can be null</td>
-                                        </tr>
-                                        <tr>
-                                            <td>NVARCHAR(n)</td>
-                                            <td><code>[StringLength(n)]</code>, <code>[MaxLength(n)]</code></td>
-                                            <td><code>HasMaxLength(n)</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>VARCHAR(n)</td>
-                                            <td><code>[Column(TypeName = "varchar(32)")]</code></td>
-                                            <td><code>IsUnicode(false).HasMaxLength(32)</code></td>
-                                        </tr>
-                                        <tr>
-                                            <td>DECIMAL(p,s)</td>
-                                            <td><code>[Column(TypeName = "decimal(12,2)")]</code> or
-                                                <code>[Precision(12,2)]</code></td>
-                                            <td><code>HasPrecision(12, 2)</code> or
-                                                <code>HasColumnType("decimal(12,2)")</code></td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <h3>Keys and identity are different</h3>
-                            <p>The primary key identifies a row. Identity generates numbers. An integer key is usually
-                                identity on SQL Server by convention, but the concepts are independent. Composite keys
-                                appear again in our join-table lesson.</p>
-                        </div>
-                    </details>
-                    <div class="card s2-card">
-                        <h2>Example 6 · UNIQUE index</h2>
-                        <p>Assume the first two rows are already stored and another row is inserted or updated. Id is
-                            the primary key; Name has a UNIQUE index in V2.</p>
-                        <div class="table-wrap s2-table-wrap">
-                            <table class="s2-table">
-                                <thead>
-                                    <tr>
-                                        <th>Id</th>
-                                        <th>Name</th>
-                                        <th>Operation / result</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>1</td>
-                                        <td>Top Gun</td>
-                                        <td>Existing</td>
-                                    </tr>
-                                    <tr>
-                                        <td>2</td>
-                                        <td>Star Wars</td>
-                                        <td>Existing</td>
-                                    </tr>
-                                    <tr>
-                                        <td>3</td>
-                                        <td>Top Gun</td>
-                                        <td>INSERT rejected: name already exists</td>
-                                    </tr>
-                                    <tr>
-                                        <td>2</td>
-                                        <td>Top Gun</td>
-                                        <td>UPDATE rejected: duplicates row 1</td>
-                                    </tr>
-                                    <tr>
-                                        <td>3</td>
-                                        <td>The Godfather</td>
-                                        <td>INSERT accepted</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                       <p><strong>Rule:</strong> In our inventory system, each title is represented by a single record. Therefore, <code>Name</code> must be unique, while <code>Id</code> remains the primary key.</p>
-
-<p><strong>Further exploration:</strong> If the system needs to store different editions of the same title, we could allow duplicate names and enforce uniqueness on the combination of <code>Name</code> and <code>Edition</code> using a composite unique index (Example 7).</p>
-                    </div>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 7 · Alternate key and composite UNIQUE</summary>
-                        <div class="card s2-card">
-                            <h2>Example 7 · Alternate key and composite UNIQUE</h2>
-                            <p>An alternate key can identify a parent row through CatalogCode instead of Id. A composite
-                                unique index instead enforces a business combination, e.g. title and edition.</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Key/value(s)</th>
-                                            <th>Existing / attempted</th>
-                                            <th>Result</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>Id=1, CatalogCode=MEDIA-1</td>
-                                            <td>Existing</td>
-                                            <td>Valid</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Id=2, CatalogCode=MEDIA-1</td>
-                                            <td>Attempted</td>
-                                            <td>Rejected: same alternate key</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Name=Top Gun, Edition=Blu-ray</td>
-                                            <td>Existing</td>
-                                            <td>Valid</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Name=Top Gun, Edition=DVD</td>
-                                            <td>Attempted</td>
-                                            <td>Valid: different combination</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Name=Top Gun, Edition=Blu-ray</td>
-                                            <td>Attempted</td>
-                                            <td>Rejected: both values repeat</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> HasAlternateKey defines another model identity that a FK can
-                                target. HasIndex(x =&gt; new { x.Name, x.Edition }).IsUnique() only enforces uniqueness.
-                                Edition is hypothetical; do not add it to Items.</p>
-                        </div>
-                    </details>
-                    <div class="card s2-card">
-                        <h2>Example 8 · DEFAULT on INSERT and UPDATE</h2>
-                        <p>V2 sets IsOnSale to false as a database default. These are separate examples.</p>
-                        <div class="table-wrap s2-table-wrap">
-                            <table class="s2-table">
-                                <thead>
-                                    <tr>
-                                        <th>Operation</th>
-                                        <th>Supplied IsOnSale</th>
-                                        <th>Stored value</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>INSERT new title</td>
-                                        <td>Column omitted</td>
-                                        <td>0 (DEFAULT)</td>
-                                    </tr>
-                                    <tr>
-                                        <td>INSERT new title</td>
-                                        <td>1</td>
-                                        <td>1 (explicit)</td>
-                                    </tr>
-                                    <tr>
-                                        <td>UPDATE Quantity on on-sale item</td>
-                                        <td>Column untouched</td>
-                                        <td>1 (old value)</td>
-                                    </tr>
-                                    <tr>
-                                        <td>UPDATE IsOnSale = DEFAULT</td>
-                                        <td>DEFAULT</td>
-                                        <td>0</td>
-                                    </tr>
-                                    <tr>
-                                        <td>INSERT new title</td>
-                                        <td>NULL</td>
-                                        <td>Rejected: NOT NULL</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <p><strong>Rule:</strong> A C# initializer is not a SQL default. An expression default such as
-                            SYSUTCDATETIME() can supply the current UTC timestamp when an appropriate timestamp column
-                            is omitted; PurchasedDate remains NULL when unknown.</p>
+                        </details>
+                        <details>
+                            <summary>2. A new row has <code>Quantity = -1</code>.</summary>
+                            <p>Rejected. The <strong>CHECK constraint</strong> requires <code>[Quantity] &gt;= 0</code>.
+                                The rule goes in <code>t.HasCheckConstraint(...)</code> inside
+                                <code>entity.ToTable(t =&gt; { ... })</code>.
+                            </p>
+                        </details>
+                        <details>
+                            <summary>3. A row with a new title omits <code>IsOnSale</code>.</summary>
+                            <p>Accepted with <code>IsOnSale = 0</code>. The <strong>database default</strong> supplies
+                                the value. Configure it with
+                                <code>entity.Property(i =&gt; i.IsOnSale).HasDefaultValue(false);</code>.
+                            </p>
+                        </details>
+                        <h3>Try it on an UPDATE</h3>
+                        <p><code>Star Wars</code> is already on sale (<code>IsOnSale = 1</code>). An
+                            <code>UPDATE</code> changes only <code>Quantity</code> from 3 to 4.
+                            What is <code>IsOnSale</code> after the update?
+                        </p>
+                        <details>
+                            <summary>Show the answer</summary>
+                            <p>It stays <code>1</code>. An update to <code>Quantity</code> leaves the stored value
+                                of <code>IsOnSale</code> alone.</p>
+                        </details>
+                        <p>When you can explain all four results, continue to Step 03 to edit the model and context.</p>
                     </div>
                     <div class="card s2-card">
-                        <h2>Example 9 · CHECK constraints</h2>
-                        <p>Quantity must be nonnegative. PurchasePrice or CurrentValue may be NULL, otherwise
-                            nonnegative.</p>
-                        <div class="table-wrap s2-table-wrap">
-                            <table class="s2-table">
-                                <thead>
-                                    <tr>
-                                        <th>Quantity</th>
-                                        <th>PurchasePrice</th>
-                                        <th>CurrentValue</th>
-                                        <th>Result</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>3</td>
-                                        <td>12.50</td>
-                                        <td>10.00</td>
-                                        <td>Accepted</td>
-                                    </tr>
-                                    <tr>
-                                        <td>0</td>
-                                        <td>NULL</td>
-                                        <td>NULL</td>
-                                        <td>Accepted: zero stock, unknown prices</td>
-                                    </tr>
-                                    <tr>
-                                        <td>-1</td>
-                                        <td>12.50</td>
-                                        <td>10.00</td>
-                                        <td>Rejected: Quantity CHECK</td>
-                                    </tr>
-                                    <tr>
-                                        <td>3</td>
-                                        <td>-0.01</td>
-                                        <td>10.00</td>
-                                        <td>Rejected: PurchasePrice CHECK</td>
-                                    </tr>
-                                    <tr>
-                                        <td>3</td>
-                                        <td>12.50</td>
-                                        <td>-1.00</td>
-                                        <td>Rejected: CurrentValue CHECK</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                        <p><strong>Rule:</strong> Both INSERT and UPDATE must satisfy CHECK. [Range] validates only when
-                            application validation is invoked; it does not create the SQL CHECK constraint.</p>
-                    </div>
-                    <details class="card s2-card">
-                        <summary>Self-study · Example 10 · Computed column (reference only)</summary>
-                        <div class="card s2-card">
-                            <h2>Example 10 · Computed column (reference only)</h2>
-                            <p>A hypothetical stock value is calculated from Quantity × CurrentValue; it is not an input
-                                field.</p>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Quantity</th>
-                                            <th>CurrentValue</th>
-                                            <th>Computed StockValue</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>3</td>
-                                            <td>10.00</td>
-                                            <td>30.00</td>
-                                        </tr>
-                                        <tr>
-                                            <td>0</td>
-                                            <td>12.50</td>
-                                            <td>0.00</td>
-                                        </tr>
-                                        <tr>
-                                            <td>2</td>
-                                            <td>NULL</td>
-                                            <td>NULL</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Rule:</strong> HasComputedColumnSql can describe a computed expression. Do not
-                                add this optional reference column to our lab schema.</p>
-                        </div>
-                    </details>
-                    <details class="card s2-card">
-                        <summary>Self-study · Constraints and generated values · configuration map</summary>
-                        <div class="card s2-card">
-                            <h2>Constraints and generated values · configuration map</h2>
-                            <div class="table-wrap s2-table-wrap">
-                                <table class="s2-table">
-                                    <thead>
-                                        <tr>
-                                            <th>SQL Server</th>
-                                            <th>EF Core configuration</th>
-                                            <th>Purpose</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td>UNIQUE INDEX</td>
-                                            <td><code>HasIndex(i =&gt; i.Name).IsUnique()</code> or class
-                                                <code>[Index(nameof(Name), IsUnique = true)]</code></td>
-                                            <td>No duplicate non-null names in this catalogue.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>UNIQUE constraint / alternate key</td>
-                                            <td><code>HasAlternateKey(i =&gt; i.Code)</code></td>
-                                            <td>Another EF identity that may be targeted by a FK. Not necessary just to
-                                                enforce uniqueness.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>DEFAULT (1)</td>
-                                            <td><code>HasDefaultValue(true)</code></td>
-                                            <td>Database supplies a value when omitted.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>DEFAULT expression</td>
-                                            <td><code>HasDefaultValueSql("SYSUTCDATETIME()")</code></td>
-                                            <td>SQL Server calculates the initial time.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>CHECK (Quantity &gt;= 0)</td>
-                                            <td><code>ToTable(t =&gt; t.HasCheckConstraint(...))</code></td>
-                                            <td>Reject invalid INSERT and UPDATE.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>FOREIGN KEY</td>
-                                            <td><code>HasOne&lt;Category&gt;().WithMany().HasForeignKey(i =&gt; i.CategoryId)</code>
-                                                or <code>[ForeignKey(...)]</code></td>
-                                            <td>Reference an existing parent; implement our first relationship in Step
-                                                07.</td>
-                                        </tr>
-                                        <tr>
-                                            <td>Computed column</td>
-                                            <td><code>HasComputedColumnSql("[Quantity] * [CurrentValue]")</code></td>
-                                            <td>Calculated value; an extension, not a constraint.</td>
-                                        </tr>
-                                    </tbody>
-                                </table>
-                            </div>
-                            <p><strong>Unique index versus alternate key:</strong> use a unique index to enforce a
-                                mutable business value such as a unique catalogue title. An alternate key has key
-                                semantics in EF (cannot be modified like an ordinary property). Do not apply both for
-                                the same requirement.</p>
-                            <details>
-                                <summary>SQL and EF examples · composite keys, alternate keys and foreign keys</summary>
-                                <p>Composite and alternate keys are reference examples; we implement the simple foreign
-                                    key in Step 07.</p>
-                                <div class="code-shell">
-                                    <div class="code-head"><span>SQL · table-level definitions (reference
-                                            only)</span><button class="copy copy-btn" type="button">Copy code</button>
+                        <h2>Self-study examples and configuration maps</h2>
+                        <p>Choose a question to explore. Read each table’s input values and predict the result
+                            before checking the last column. The composite key, alternate key and computed column
+                            are practice designs.</p>
+                        <details>
+                            <summary>How do I identify a record?</summary>
+                            <details class="card s2-card">
+                                <summary>Example 1 · PRIMARY KEY and IDENTITY are not the same</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 1 · PRIMARY KEY and IDENTITY are not the same</h2>
+                                    <p>Assume Items already has Id 1 = Top Gun and Id 2 = Star Wars. Predict the next
+                                        INSERT.
+                                    </p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Attempt</th>
+                                                    <th>Id</th>
+                                                    <th>Name</th>
+                                                    <th>Result / why</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>INSERT, omit Id</td>
+                                                    <td>generated (e.g. 3)</td>
+                                                    <td>Star Trek</td>
+                                                    <td>Accepted: SQL Server assigns a new identity</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>INSERT with existing Id (if explicit keys allowed)</td>
+                                                    <td>1</td>
+                                                    <td>Another title</td>
+                                                    <td>Rejected: duplicate primary key</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>INSERT a NULL key</td>
+                                                    <td>NULL</td>
+                                                    <td>Another title</td>
+                                                    <td>Rejected: key cannot be NULL</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
                                     </div>
-                                    <pre tabindex="0"><code>CONSTRAINT PK_ItemTags PRIMARY KEY (ItemId, TagId)
+                                    <p><strong>Rule:</strong> PRIMARY KEY uniquely identifies a row. IDENTITY generates
+                                        numbers;
+                                        it does not itself define uniqueness. Numbers can have gaps. A manually assigned
+                                        key,
+                                        e.g. a room number, can use ValueGeneratedNever().</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 2 · Composite PRIMARY KEY</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 2 · Composite PRIMARY KEY</h2>
+                                    <p>A future ItemTags junction table identifies each pair (ItemId, TagId). Assume the
+                                        referenced items and tags exist. Rows 1–3 are stored; row 4 is a new attempt.
+                                    </p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>ItemId</th>
+                                                    <th>TagId</th>
+                                                    <th>Result</th>
+                                                    <th>Why</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>1</td>
+                                                    <td>10</td>
+                                                    <td>Accepted</td>
+                                                    <td>First pair</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>1</td>
+                                                    <td>20</td>
+                                                    <td>Accepted</td>
+                                                    <td>Same item, different tag</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>2</td>
+                                                    <td>10</td>
+                                                    <td>Accepted</td>
+                                                    <td>Different item, same tag</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>1</td>
+                                                    <td>10</td>
+                                                    <td>Rejected</td>
+                                                    <td>The entire pair already exists</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> PRIMARY KEY (ItemId, TagId) / HasKey(x =&gt; new {
+                                        x.ItemId,
+                                        x.TagId }). Each column may repeat; the combination may not. This is a reference
+                                        example; do not create ItemTags in Session 10.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 6 · Unique index on Name</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 6 · UNIQUE index</h2>
+                                    <p>Assume the first two rows are already stored and another row is inserted or
+                                        updated. Id is
+                                        the primary key; Name has a UNIQUE index in V2.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Id</th>
+                                                    <th>Name</th>
+                                                    <th>Operation / result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>1</td>
+                                                    <td>Top Gun</td>
+                                                    <td>Existing</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>2</td>
+                                                    <td>Star Wars</td>
+                                                    <td>Existing</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>3</td>
+                                                    <td>Top Gun</td>
+                                                    <td>INSERT rejected: name already exists</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>2</td>
+                                                    <td>Top Gun</td>
+                                                    <td>UPDATE rejected: duplicates row 1</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>3</td>
+                                                    <td>The Godfather</td>
+                                                    <td>INSERT accepted</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> In our inventory system, each title is represented by a
+                                        single record. Therefore, <code>Name</code> must be unique, while
+                                        <code>Id</code> remains the primary key.</p>
+
+                                    <p><strong>Further exploration:</strong> If the system needs to store different
+                                        editions of the same title, we could allow duplicate names and enforce
+                                        uniqueness on the combination of <code>Name</code> and <code>Edition</code>
+                                        using a composite unique index (Example 7).</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 7 · Alternate key and composite UNIQUE</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 7 · Alternate key and composite UNIQUE</h2>
+                                    <p>An alternate key can identify a parent row through CatalogCode instead of Id. A
+                                        composite
+                                        unique index instead enforces a business combination, e.g. title and edition.
+                                    </p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Key/value(s)</th>
+                                                    <th>Existing / attempted</th>
+                                                    <th>Result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Id=1, CatalogCode=MEDIA-1</td>
+                                                    <td>Existing</td>
+                                                    <td>Valid</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Id=2, CatalogCode=MEDIA-1</td>
+                                                    <td>Attempted</td>
+                                                    <td>Rejected: same alternate key</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Name=Top Gun, Edition=Blu-ray</td>
+                                                    <td>Existing</td>
+                                                    <td>Valid</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Name=Top Gun, Edition=DVD</td>
+                                                    <td>Attempted</td>
+                                                    <td>Valid: different combination</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Name=Top Gun, Edition=Blu-ray</td>
+                                                    <td>Attempted</td>
+                                                    <td>Rejected: both values repeat</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> HasAlternateKey defines another model identity that a FK
+                                        can
+                                        target. HasIndex(x =&gt; new { x.Name, x.Edition }).IsUnique() only enforces
+                                        uniqueness.
+                                        Edition is hypothetical; do not add it to Items.</p>
+                                </div>
+                            </details>
+                        </details>
+                        <details>
+                            <summary>What values can a column store?</summary>
+                            <details class="card s2-card">
+                                <summary>Example 3 · NOT NULL versus NULL</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 3 · NOT NULL versus NULL</h2>
+                                    <p>Name is required; Description and PurchasePrice are optional.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Name</th>
+                                                    <th>Description</th>
+                                                    <th>PurchasePrice</th>
+                                                    <th>Result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Top Gun</td>
+                                                    <td>Blu-ray</td>
+                                                    <td>12.50</td>
+                                                    <td>Valid</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Star Trek</td>
+                                                    <td>NULL</td>
+                                                    <td>NULL</td>
+                                                    <td>Valid: optional values</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>NULL</td>
+                                                    <td>DVD</td>
+                                                    <td>10.00</td>
+                                                    <td>Rejected: Name NOT NULL</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>"" (empty string)</td>
+                                                    <td>DVD</td>
+                                                    <td>10.00</td>
+                                                    <td>NOT NULL alone permits it</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> Non-nullable property → required; nullable property →
+                                        optional.
+                                        With NRT enabled, string is required and string? is optional. SQL NULL differs
+                                        from an
+                                        empty string or zero.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 4 · NVARCHAR / VARCHAR and length</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 4 · NVARCHAR / VARCHAR and length</h2>
+                                    <p>Consider CatalogCode limited to 32 characters and Name limited to 100.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Column</th>
+                                                    <th>Value</th>
+                                                    <th>Result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Name</td>
+                                                    <td>كتاب</td>
+                                                    <td>Accepted: nvarchar supports Unicode</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>CatalogCode</td>
+                                                    <td>MEDIA-001</td>
+                                                    <td>Accepted: 9 characters</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>CatalogCode</td>
+                                                    <td>33 letters A</td>
+                                                    <td>Rejected: exceeds 32</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Name</td>
+                                                    <td>101 letters X</td>
+                                                    <td>Rejected: exceeds 100</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> HasMaxLength(n) limits storage length; IsUnicode(false)
+                                        chooses
+                                        non-Unicode mapping where suitable. Table/column names can be mapped separately:
+                                        Item.Name may map to Items.ItemName; the stored value stays the same. Our lab
+                                        retains
+                                        Name.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 5 · DECIMAL precision and scale</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 5 · DECIMAL precision and scale</h2>
+                                    <p>DECIMAL(10,2) has 10 total digits, 2 after the decimal point. V2 widens it to
+                                        DECIMAL(12,2).</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Attempted price</th>
+                                                    <th>DECIMAL(10,2)</th>
+                                                    <th>DECIMAL(12,2)</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>12.50</td>
+                                                    <td>Fits</td>
+                                                    <td>Fits</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>99999999.99</td>
+                                                    <td>Fits</td>
+                                                    <td>Fits</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>100000000.00</td>
+                                                    <td>Overflow</td>
+                                                    <td>Fits</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>12.345</td>
+                                                    <td>Rounded to 12.35</td>
+                                                    <td>Rounded to 12.35</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>NULL</td>
+                                                    <td>Fits nullable column</td>
+                                                    <td>Fits nullable column</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> Precision and scale control representable numbers; a CHECK
+                                        separately prevents negative prices. Scale conversion can round an input, so
+                                        validate
+                                        desired precision in the application.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 8 · Default values on INSERT and UPDATE</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 8 · DEFAULT on INSERT and UPDATE</h2>
+                                    <p>V2 sets IsOnSale to false as a database default. These are separate examples.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Operation</th>
+                                                    <th>Supplied IsOnSale</th>
+                                                    <th>Stored value</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>INSERT new title</td>
+                                                    <td>Column omitted</td>
+                                                    <td>0 (DEFAULT)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>INSERT new title</td>
+                                                    <td>1</td>
+                                                    <td>1 (explicit)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>UPDATE Quantity on on-sale item</td>
+                                                    <td>Column untouched</td>
+                                                    <td>1 (old value)</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>UPDATE IsOnSale = DEFAULT</td>
+                                                    <td>DEFAULT</td>
+                                                    <td>0</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>INSERT new title</td>
+                                                    <td>NULL</td>
+                                                    <td>Rejected: NOT NULL</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> A C# initializer is not a SQL default. An expression
+                                        default such as
+                                        SYSUTCDATETIME() can supply the current UTC timestamp when an appropriate
+                                        timestamp column
+                                        is omitted; PurchasedDate remains NULL when unknown.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Example 9 · Check constraints</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 9 · CHECK constraints</h2>
+                                    <p>Quantity must be nonnegative. PurchasePrice or CurrentValue may be NULL,
+                                        otherwise
+                                        nonnegative.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Quantity</th>
+                                                    <th>PurchasePrice</th>
+                                                    <th>CurrentValue</th>
+                                                    <th>Result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>3</td>
+                                                    <td>12.50</td>
+                                                    <td>10.00</td>
+                                                    <td>Accepted</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>0</td>
+                                                    <td>NULL</td>
+                                                    <td>NULL</td>
+                                                    <td>Accepted: zero stock, unknown prices</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>-1</td>
+                                                    <td>12.50</td>
+                                                    <td>10.00</td>
+                                                    <td>Rejected: Quantity CHECK</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>3</td>
+                                                    <td>-0.01</td>
+                                                    <td>10.00</td>
+                                                    <td>Rejected: PurchasePrice CHECK</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>3</td>
+                                                    <td>12.50</td>
+                                                    <td>-1.00</td>
+                                                    <td>Rejected: CurrentValue CHECK</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> Both INSERT and UPDATE must satisfy CHECK. [Range]
+                                        validates only when
+                                        application validation is invoked; it does not create the SQL CHECK constraint.
+                                    </p>
+                                </div>
+                            </details>
+                        </details>
+                        <details>
+                            <summary>Where can I look up other rules and their EF configuration?</summary>
+                            <details class="card s2-card">
+                                <summary>Example 10 · Computed column (reference only)</summary>
+                                <div class="card s2-card">
+                                    <h2>Example 10 · Computed column (reference only)</h2>
+                                    <p>A hypothetical stock value is calculated from Quantity × CurrentValue; it is not
+                                        an input
+                                        field.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Quantity</th>
+                                                    <th>CurrentValue</th>
+                                                    <th>Computed StockValue</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>3</td>
+                                                    <td>10.00</td>
+                                                    <td>30.00</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>0</td>
+                                                    <td>12.50</td>
+                                                    <td>0.00</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>2</td>
+                                                    <td>NULL</td>
+                                                    <td>NULL</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Rule:</strong> HasComputedColumnSql can describe a computed expression.
+                                        Do not
+                                        add this optional reference column to our lab schema.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Configuration map · keep for reference</summary>
+                                <div class="card s2-card">
+                                    <h2>Configuration map · keep for reference</h2>
+                                    <p>Use the worked row examples above to explain the rules before consulting the
+                                        mapping
+                                        table. Compare each rule with what you already know in SQL. EF-specific
+                                        attributes such
+                                        as <code>[Precision]</code>, <code>[Index]</code> and <code>[PrimaryKey]</code>
+                                        require
+                                        an EF Core reference; we keep the models library plain and use Fluent API where
+                                        appropriate.</p>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>SQL Server</th>
+                                                    <th>Annotations / convention</th>
+                                                    <th>Fluent API</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>Table name</td>
+                                                    <td><code>[Table("Items")]</code></td>
+                                                    <td><code>ToTable("Items")</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Column name</td>
+                                                    <td><code>[Column("ItemName")]</code></td>
+                                                    <td><code>HasColumnName("ItemName")</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>PRIMARY KEY</td>
+                                                    <td>Id convention; <code>[Key]</code></td>
+                                                    <td><code>HasKey(i =&gt; i.Id)</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Composite PRIMARY KEY</td>
+                                                    <td><code>[PrimaryKey(...)]</code> on class</td>
+                                                    <td><code>HasKey(e =&gt; new { e.A, e.B })</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>IDENTITY(1,1)</td>
+                                                    <td>Integer PK convention;
+                                                        <code>[DatabaseGenerated(DatabaseGeneratedOption.Identity)]</code>
+                                                    </td>
+                                                    <td><code>UseIdentityColumn(1, 1)</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Manually assigned key</td>
+                                                    <td><code>[DatabaseGenerated(DatabaseGeneratedOption.None)]</code>
+                                                    </td>
+                                                    <td><code>ValueGeneratedNever()</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>NOT NULL / NULL</td>
+                                                    <td>Non-nullable or nullable types; <code>[Required]</code></td>
+                                                    <td><code>IsRequired()</code> / <code>IsRequired(false)</code> where
+                                                        the CLR
+                                                        property can be null</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>NVARCHAR(n)</td>
+                                                    <td><code>[StringLength(n)]</code>, <code>[MaxLength(n)]</code></td>
+                                                    <td><code>HasMaxLength(n)</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>VARCHAR(n)</td>
+                                                    <td><code>[Column(TypeName = "varchar(32)")]</code></td>
+                                                    <td><code>IsUnicode(false).HasMaxLength(32)</code></td>
+                                                </tr>
+                                                <tr>
+                                                    <td>DECIMAL(p,s)</td>
+                                                    <td><code>[Column(TypeName = "decimal(12,2)")]</code> or
+                                                        <code>[Precision(12,2)]</code>
+                                                    </td>
+                                                    <td><code>HasPrecision(12, 2)</code> or
+                                                        <code>HasColumnType("decimal(12,2)")</code>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <h3>Keys and identity are different</h3>
+                                    <p>The primary key identifies a row. Identity generates numbers. An integer key is
+                                        usually
+                                        identity on SQL Server by convention, but the concepts are independent.
+                                        Composite keys
+                                        appear again in our join-table lesson.</p>
+                                </div>
+                            </details>
+                            <details class="card s2-card">
+                                <summary>Constraints and generated values · configuration map</summary>
+                                <div class="card s2-card">
+                                    <h2>Constraints and generated values · configuration map</h2>
+                                    <div class="table-wrap s2-table-wrap">
+                                        <table class="s2-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>SQL Server</th>
+                                                    <th>EF Core configuration</th>
+                                                    <th>Purpose</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <td>UNIQUE INDEX</td>
+                                                    <td><code>HasIndex(i =&gt; i.Name).IsUnique()</code> or class
+                                                        <code>[Index(nameof(Name), IsUnique = true)]</code>
+                                                    </td>
+                                                    <td>No duplicate non-null names in this catalogue.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>UNIQUE constraint / alternate key</td>
+                                                    <td><code>HasAlternateKey(i =&gt; i.Code)</code></td>
+                                                    <td>Another EF identity that may be targeted by a FK. Not necessary
+                                                        just to
+                                                        enforce uniqueness.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>DEFAULT (1)</td>
+                                                    <td><code>HasDefaultValue(true)</code></td>
+                                                    <td>Database supplies a value when omitted.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>DEFAULT expression</td>
+                                                    <td><code>HasDefaultValueSql("SYSUTCDATETIME()")</code></td>
+                                                    <td>SQL Server calculates the initial time.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>CHECK (Quantity &gt;= 0)</td>
+                                                    <td><code>ToTable(t =&gt; t.HasCheckConstraint(...))</code></td>
+                                                    <td>Reject invalid INSERT and UPDATE.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>FOREIGN KEY</td>
+                                                    <td><code>HasOne&lt;Category&gt;().WithMany().HasForeignKey(i =&gt; i.CategoryId)</code>
+                                                        or <code>[ForeignKey(...)]</code></td>
+                                                    <td>Reference an existing parent; implement our first relationship
+                                                        in Step
+                                                        07.</td>
+                                                </tr>
+                                                <tr>
+                                                    <td>Computed column</td>
+                                                    <td><code>HasComputedColumnSql("[Quantity] * [CurrentValue]")</code>
+                                                    </td>
+                                                    <td>Calculated value; an extension, not a constraint.</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <p><strong>Unique index versus alternate key:</strong> use a unique index to enforce
+                                        a
+                                        mutable business value such as a unique catalogue title. An alternate key has
+                                        key
+                                        semantics in EF (cannot be modified like an ordinary property). Do not apply
+                                        both for
+                                        the same requirement.</p>
+                                    <details>
+                                        <summary>SQL and EF examples · composite keys, alternate keys and foreign keys
+                                        </summary>
+                                        <p>Composite and alternate keys are reference examples; we implement the simple
+                                            foreign
+                                            key in Step 07.</p>
+                                        <div class="code-shell">
+                                            <div class="code-head"><span>SQL · table-level definitions (reference
+                                                    only)</span><button class="copy copy-btn" type="button">Copy
+                                                    code</button>
+                                            </div>
+                                            <pre tabindex="0"><code>CONSTRAINT PK_ItemTags PRIMARY KEY (ItemId, TagId)
 CONSTRAINT UQ_Media_Code UNIQUE (CatalogCode)
 CONSTRAINT FK_Items_Categories FOREIGN KEY (CategoryId)
     REFERENCES dbo.Categories(Id) ON DELETE NO ACTION</code></pre>
-                                </div>
-                                <div class="code-shell">
-                                    <div class="code-head"><span>EF Core · corresponding model
-                                            configuration</span><button class="copy copy-btn" type="button">Copy
-                                            code</button></div>
-                                    <pre tabindex="0"><code>modelBuilder.Entity&lt;ItemTag&gt;().HasKey(x =&gt; new { x.ItemId, x.TagId });
+                                        </div>
+                                        <div class="code-shell">
+                                            <div class="code-head"><span>EF Core · corresponding model
+                                                    configuration</span><button class="copy copy-btn" type="button">Copy
+                                                    code</button></div>
+                                            <pre tabindex="0"><code>modelBuilder.Entity&lt;ItemTag&gt;().HasKey(x =&gt; new { x.ItemId, x.TagId });
 modelBuilder.Entity&lt;Item&gt;().HasAlternateKey(x =&gt; x.CatalogCode);
 modelBuilder.Entity&lt;Item&gt;()
     .HasOne&lt;Category&gt;().WithMany()
     .HasForeignKey(x =&gt; x.CategoryId)
     .OnDelete(DeleteBehavior.NoAction);</code></pre>
+                                        </div>
+                                        <p>We will implement one optional foreign key and basic navigation properties in
+                                            Step
+                                            07. Advanced referential actions and loading strategies follow in Session
+                                            11. If a
+                                            requirement involves a computed column, an example is
+                                            <code>HasComputedColumnSql("[Quantity] * [CurrentValue]", stored: true)</code>,
+                                            corresponding to a SQL computed expression with PERSISTED. It is separate
+                                            from a
+                                            CHECK or DEFAULT.
+                                        </p>
+                                    </details>
+                                    <a class="button s2-btn secondary" href="downloads/Constraint_Quick_Reference.md"
+                                        download>Download complete configuration map</a>
                                 </div>
-                                <p>We will implement one optional foreign key and basic navigation properties in Step
-                                    07. Advanced referential actions and loading strategies follow in Session 11. If a
-                                    requirement involves a computed column, an example is
-                                    <code>HasComputedColumnSql("[Quantity] * [CurrentValue]", stored: true)</code>,
-                                    corresponding to a SQL computed expression with PERSISTED. It is separate from a
-                                    CHECK or DEFAULT.</p>
                             </details>
-                            <a class="button s2-btn secondary" href="downloads/Constraint_Quick_Reference.md"
-                                download>Download complete configuration map</a>
-                        </div>
-                    </details>
-                    <div class="card s2-card">
-                        <h2>Predict · before implementation</h2>
-                        <p>Which configuration sets a default in the actual SQL Server schema?</p>
-                        <div class="s09-predict"><button class="button secondary s2-btn" data-correct="false">=
-                                true</button><button class="button secondary s2-btn"
-                                data-correct="true">HasDefaultValue(true)</button><button
-                                class="button secondary s2-btn" data-correct="false">[Range(...)]</button>
-                            <p class="s09-feedback" role="status"></p>
-                        </div>
+                        </details>
                     </div>
                     <footer class="step-footer"><button class="button secondary s2-btn" data-prev>Previous</button>
                         <div class="step-actions"><button class="button s2-btn primary" data-complete="1"
@@ -1079,7 +1232,8 @@ Console.WriteLine(valid); // False with Range applied</code></pre>
                             supplies 0 when an INSERT omits IsOnSale. Existing true and false values stay unchanged. A
                             SQL expression default such as SYSUTCDATETIME() is a useful reference for an appropriate
                             timestamp column, but PurchasedDate must remain optional and must not invent a purchase
-                            date.</p>
+                            date.
+                        </p>
                         <div class="code-shell">
                             <div class="code-head"><span>SQL equivalent · prediction only</span><button
                                     class="copy copy-btn" type="button">Copy code</button></div>
@@ -1106,12 +1260,54 @@ ALTER TABLE dbo.Items ADD CONSTRAINT CK_Items_PurchasePrice
                     </div>
                     <div class="card s2-card">
                         <h2>TODO 02 · Configure InventoryDbContext</h2>
-                        <p>Open <code>EF10_InventoryDBLibrary/InventoryDbContext.cs</code>. Add the override inside the
-                            class, after the constructor. <code>OnModelCreating</code> configures EF's model; it does
-                            not execute DDL at runtime.</p>
+                        <p>Open <code>EF10_InventoryDBLibrary/InventoryDbContext.cs</code>.
+                            In the starter, the constructor is the last member of <code>InventoryDbContext</code>.</p>
+                        <ol>
+                            <li>Find the closing brace of the constructor, just below <code>: base(options)</code>.</li>
+                            <li>Paste the complete <code>OnModelCreating</code> method below the constructor
+                                and above the final brace of the class. Keep the constructor and
+                                <code>DbSet&lt;Item&gt; Items</code> in place.
+                            </li>
+                            <li>If your class already has <code>OnModelCreating</code>, put the
+                                <code>Item</code> rules inside that method. If it already configures
+                                <code>Item</code>, add them to the existing <code>Item</code> block.
+                            </li>
+                        </ol>
                         <div class="code-shell">
-                            <div class="code-head"><span>C# · OnModelCreating</span><button class="copy copy-btn"
-                                    type="button">Copy code</button></div>
+                            <div class="code-head"><span>C# · find the insertion point in InventoryDbContext.cs</span>
+                            </div>
+                            <pre tabindex="0"><code>using EF10_InventoryModels;
+using Microsoft.EntityFrameworkCore;
+
+namespace EF10_InventoryDBLibrary;
+
+public class InventoryDbContext : DbContext
+{
+    public DbSet&lt;Item&gt; Items { get; set; }
+
+    public InventoryDbContext(DbContextOptions&lt;InventoryDbContext&gt; options)
+        : base(options)
+    {
+    } // Constructor ends here.
+
+    // Add the complete OnModelCreating method shown below here.
+} // InventoryDbContext ends here.</code></pre>
+                        </div>
+                        <h3>Where does each rule go inside the method?</h3>
+                        <ul>
+                            <li>Keep <code>base.OnModelCreating(modelBuilder)</code> once at the start of the method.
+                            </li>
+                            <li><code>modelBuilder.Entity&lt;Item&gt;(entity =&gt; { ... })</code> selects the
+                                mapping for <code>Item</code> and groups its rules.</li>
+                            <li>Use <code>entity.Property(...)</code> for each price’s precision and the sale default.
+                                Use <code>entity.HasIndex(...)</code> at the same level for the unique name index.</li>
+                            <li>Put the three <code>t.HasCheckConstraint(...)</code> calls inside
+                                <code>entity.ToTable(t =&gt; { ... })</code>, because they are table rules.
+                            </li>
+                        </ul>
+                        <div class="code-shell">
+                            <div class="code-head"><span>C# · complete method to add to InventoryDbContext</span><button
+                                    class="copy copy-btn" type="button">Copy code</button></div>
                             <pre tabindex="0"><code>protected override void OnModelCreating(ModelBuilder modelBuilder)
 {
     base.OnModelCreating(modelBuilder);
@@ -1132,9 +1328,10 @@ ALTER TABLE dbo.Items ADD CONSTRAINT CK_Items_PurchasePrice
     });
 }</code></pre>
                         </div>
-                        <p><code>Entity&lt;Item&gt;</code> selects the entity mapping. <code>Property</code> configures
-                            a property, <code>HasIndex</code> registers an index, and <code>ToTable</code> supplies
-                            table-level rules. This uses the modern CHECK syntax from the book's Activity 5-1.</p>
+                        <p>Build the solution after TODO 01 and TODO 02. At this point you have changed
+                            the EF model. In Step 04 you will generate, inspect and apply the migration
+                            that changes the SQL Server schema. The table-level CHECK syntax follows
+                            the book’s Activity 5-1.</p>
                         <label class="check"><input type="checkbox" data-save="model-v2"><span>I changed the model and
                                 context, preserved all existing fields and built the solution.</span></label>
                     </div>
@@ -1210,7 +1407,8 @@ dotnet ef migrations list --project ../EF10_InventoryDBLibrary --startup-project
                             <code>migrations list</code> lists the chain and shows pending migrations when it can
                             connect. EF reads <code>dbo.__EFMigrationsHistory</code> to identify applied migration IDs.
                             Without a target, <code>database update</code> applies every pending migration in
-                            chronological migration-ID order, not only the last migration.</p>
+                            chronological migration-ID order, not only the last migration.
+                        </p>
                         <div class="table-wrap s2-table-wrap">
                             <table class="s2-table">
                                 <thead>
@@ -1282,7 +1480,8 @@ dotnet ef database update --project ../EF10_InventoryDBLibrary --startup-project
                         </div>
                         <p>Visual Studio Package Manager Console users with EF Core Tools can use
                             <code>Script-Migration -From InitialCreate -To ConfigureItemSchema -Project EF10_InventoryDBLibrary -StartupProject EF10_InventoryManager</code>.
-                            Use the CLI path above for this lab.</p>
+                            Use the CLI path above for this lab.
+                        </p>
                         <h3>Find these examples in YOUR output</h3>
                         <div class="code-shell">
                             <div class="code-head"><span>SQL · representative generated DDL (do not
