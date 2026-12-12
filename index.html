@@ -13,6 +13,25 @@
     <link rel="stylesheet" href="css/session05.css">
     <link rel="stylesheet" href="css/session06.css">
     <link rel="stylesheet" href="css/session10.css">
+    <style>
+        #s6-content label.check {
+            display: flex;
+            align-items: flex-start;
+            column-gap: 0;
+            line-height: 1.75;
+        }
+
+        #s6-content label.check>input[type="checkbox"] {
+            font: inherit;
+            margin: calc((1.75em - 17px) / 2) 0 0;
+            margin-block-start: calc((1lh - 17px) / 2);
+            margin-inline-end: 8px;
+        }
+
+        #s6-content label.check>span {
+            line-height: inherit;
+        }
+    </style>
     <script defer src="js/session10.js"></script>
 </head>
 
@@ -239,9 +258,11 @@ SELECT COUNT(*) AS ItemCount FROM dbo.Items;</code></pre>
                         <p>Check for duplicate names and negative quantities or prices. We will add rules that reject
                             those values. If any existing row violates a new requirement, decide a correct value with
                             your instructor before a targeted change.</p>
-                        <label class="check"><input type="checkbox" data-save="baseline"><span>I have the existing
-                                model, matching history, baseline count and IDs. Preflight has no
-                                violations.</span></label>
+                        <label class="check">
+                            <input type="checkbox" data-save="baseline">
+                            <span>I have the existing model, matching history, baseline count and IDs. Preflight has no
+                                violations.</span>
+                        </label>
                         <label class="s10-record">Baseline row count <input type="number" min="0"
                                 data-save="count-before" placeholder="e.g. 5"></label>
                     </div>
@@ -309,18 +330,16 @@ SELECT COUNT(*) AS ItemCount FROM dbo.Items;</code></pre>
                         </p>
                         <div class="s06-flow">
                             <div class="s06-flow-node"><span>1</span><strong>Conventions</strong>
-                                <p>EF recognizes <code>Id</code> as the primary key. The starter has nullable reference
-                                    types
-                                    enabled in <code>Directory.Build.props</code>, so EF reads text
-                                    properties in <code>Item.cs</code> this way by convention.</p>
-                                <ul>
-                                    <li><code>Name</code> is declared as <code>string</code>, a non-nullable
-                                        reference type. EF Core treats it as required and maps it to
-                                        <code>NOT NULL</code>.</li>
-                                    <li><code>Description</code> is declared as <code>string?</code>, a nullable
-                                        reference type. EF Core treats it as optional and maps it to <code>NULL</code>.
-                                    </li>
-                                </ul>
+                                <p>EF Core recognizes the <code>Id</code> property in <code>Item.cs</code>
+                                    as the primary key by convention. With nullable reference types enabled,
+                                    EF Core treats <code>string</code> as required and <code>string?</code> as optional.
+                                </p>
+                                <details>
+                                    <summary>Where is this enabled?</summary>
+                                    <p>Check <code>Directory.Build.props</code> next to the <code>.sln</code> file for
+                                        <code>&lt;Nullable&gt;enable&lt;/Nullable&gt;</code>.
+                                    </p>
+                                </details>
                             </div>
                             <div class="s06-flow-node"><span>2</span><strong>Data annotations</strong>
                                 <p><code>[Required]</code> makes <code>Name</code> required and
